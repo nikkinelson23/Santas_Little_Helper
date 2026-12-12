@@ -1,0 +1,19 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+# Secrets: never commit real env files
+.env
+.env.*
+!.env.example
+# Local backups (may contain personal data)
+backups/
+*.dump
+*.sql.gz
+*.age
+supabase/.branches
+supabase/.temp
+.DS_Store

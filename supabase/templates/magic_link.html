@@ -1,0 +1,5 @@
+<h2>Your sign-in code</h2>
+<p>Enter this code in Santa's Little Helper:</p>
+<p style="font-size:28px;letter-spacing:6px;font-weight:bold">{{ .Token }}</p>
+<p>Or <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/today">sign in with this link</a> on this device's browser.</p>
+<p>If you didn't ask to sign in, ignore this email. The code expires in 1 hour.</p>

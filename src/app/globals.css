@@ -1,0 +1,63 @@
+/* Santa's Little Helper design tokens (v1). Drop into src/app/globals.css. */
+:root {
+  /* Brand */
+  --slh-evergreen: #234638;   /* primary: headings, nav, primary buttons, briefing cards */
+  --slh-cranberry: #93434D;   /* accent: voice button, tagline, due today, allergies */
+  --slh-cream: #F7F0E3;       /* app background */
+  --slh-gold: #B79A5D;        /* hairlines, rings, stars, focus only; never small text on cream */
+  /* Supporting */
+  --slh-paper: #FFFDF8;       /* cards */
+  --slh-hairline: #E6DCC8;
+  --slh-divider: #F0E8D8;
+  --slh-ink: #1F2A25;         /* body text */
+  --slh-moss: #5E6A63;        /* secondary text (5:1 on cream) */
+  --slh-pine-mist: #E3EBE5;   /* evergreen tint */
+  --slh-blush: #F3E4E2;       /* cranberry tint */
+  --slh-parchment: #EFE6D2;   /* gold tint */
+  --slh-gold-text: #6E5A2E;   /* gold-family text on parchment */
+  --slh-nav-inactive: #66706A;
+  /* Type */
+  --slh-font-display: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif; /* 500/600 + italic */
+  --slh-font-ui: var(--font-dm-sans), 'DM Sans', system-ui, sans-serif;          /* 400/500/600 */
+  --slh-size-title: 38px; --slh-size-section: 24px; --slh-size-body: 15px; --slh-size-eyebrow: 11px;
+  /* Shape */
+  --slh-radius-card: 20px; --slh-radius-sheet: 28px; --slh-radius-button: 16px; --slh-radius-pill: 999px;
+  --slh-touch: 44px; --slh-nav-height: 84px; --slh-icon-stroke: 1.7;
+}
+/* PWA manifest: name "Santa's Little Helper", short_name "Little Helper",
+   theme_color #234638, background_color #F7F0E3.
+   Icon: italic serif "S" in cream on evergreen, thin gold ring, small gold four-point star upper right. */
+
+:root {
+  /* Scaffold aliases mapped onto the brand tokens above */
+  --color-bg: var(--slh-cream);
+  --color-surface: var(--slh-paper);
+  --color-text: var(--slh-ink);
+  --color-muted: var(--slh-moss);
+  --color-primary: var(--slh-evergreen);
+  --color-primary-contrast: var(--slh-cream);
+  --color-accent: var(--slh-cranberry);
+  --color-border: var(--slh-hairline);
+  --radius: var(--slh-radius-card);
+  --space: 16px;
+  --font-sans: var(--slh-font-ui);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); }
+body { min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+main { max-width: 640px; margin: 0 auto; padding: var(--space); }
+h1, h2 { font-family: var(--slh-font-display); font-weight: 600; color: var(--slh-evergreen); }
+h1 { font-size: var(--slh-size-title); line-height: 1.1; margin: 0.5rem 0 1rem; }
+.card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space); margin-bottom: var(--space); }
+.muted { color: var(--color-muted); }
+button, .button { display: inline-block; font: inherit; padding: 12px 18px; border-radius: var(--slh-radius-button); border: 0; background: var(--color-primary); color: var(--color-primary-contrast); cursor: pointer; text-decoration: none; min-height: 44px; }
+button.secondary { background: transparent; color: var(--color-text); border: 1px solid var(--color-border); }
+button.danger { background: var(--slh-cranberry); }
+button:disabled { opacity: 0.6; cursor: default; }
+input, select { font: inherit; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface); min-height: 44px; }
+label { display: block; margin: 12px 0 6px; font-weight: 600; }
+nav.tabbar { position: sticky; bottom: 0; display: flex; justify-content: space-around; background: var(--color-surface); border-top: 1px solid var(--color-border); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
+nav.tabbar a { color: var(--color-text); text-decoration: none; padding: 8px 16px; }
+.error { color: #9b1c1c; }
+.ok { color: var(--slh-evergreen); }
+:focus-visible { outline: 2px solid var(--slh-gold); outline-offset: 2px; }

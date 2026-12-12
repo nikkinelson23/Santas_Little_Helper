@@ -1,0 +1,38 @@
+import 'server-only'
+import { OpenAPIHono } from '@hono/zod-openapi'
+import { HTTPException } from 'hono/http-exception'
+import { account } from './routes/account'
+import { apiKeys } from './routes/api-keys'
+import { cron } from './routes/cron'
+import { files } from './routes/files'
+
+// Versioned REST API. Feature threads: create src/server/routes/<feature>.ts
+// exporting an OpenAPIHono<AppEnv> that uses requireUser, then mount it below.
+export const app = new OpenAPIHono().basePath('/api/v1')
+
+app.get('/health', (c) => c.json({ ok: true, version: process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev' }))
+
+app.route('/', account)
+app.route('/', files)
+app.route('/', apiKeys)
+app.route('/', cron)
+// app.route('/', contacts)   // contact & office profiles thread
+// app.route('/', assistant)  // voice notes & briefings thread
+
+app.doc31('/openapi.json', {
+  openapi: '3.1.0',
+  info: {
+    title: "Santa's Little Helper API",
+    version: '1.0.0',
+    description:
+      'Authenticate with the Supabase session cookie (web) or `Authorization: Bearer <Supabase access token>`. Every request is scoped to the caller\'s account by row-level security.',
+  },
+})
+
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return c.json({ error: err.message }, err.status)
+  console.error(err)
+  return c.json({ error: 'Internal error' }, 500)
+})
+
+app.notFound((c) => c.json({ error: 'Not found' }, 404))
