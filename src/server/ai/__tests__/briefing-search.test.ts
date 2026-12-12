@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryReader, seedData, SEED_TODAY } from "../../src/server/ai/memory-store";
-import { generateBriefing } from "../../src/server/ai/briefing";
-import { buildFactsPacket } from "../../src/server/ai/facts";
-import { runPlan, search, type QueryPlan } from "../../src/server/ai/search";
-import { resolveRange } from "../../src/server/ai/dates";
+import { InMemoryReader, seedData, SEED_TODAY } from "../memory-store";
+import { generateBriefing } from "../briefing";
+import { buildFactsPacket } from "../facts";
+import { runPlan, search, type QueryPlan } from "../search";
+import { resolveRange } from "../dates";
 import { FakeLlm } from "./fake-llm";
 
 const reader = () => new InMemoryReader(seedData());

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { GenerateOptions, LlmClient } from "../../src/server/ai/llm";
+import type { GenerateOptions, LlmClient } from "../llm";
 
 /** Returns canned outputs per task, validated with the real schema. Records prompts. */
 export class FakeLlm implements LlmClient {

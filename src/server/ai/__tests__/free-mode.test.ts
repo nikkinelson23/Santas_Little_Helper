@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryReader, seedData, SEED_TODAY } from "../../src/server/ai/memory-store";
-import { extractWithRules } from "../../src/server/ai/voice/rules-extract";
-import { buildReview } from "../../src/server/ai/voice/review";
-import { processVoiceNote, type VoiceNoteRecord, type VoiceNoteRepo } from "../../src/server/ai/voice/pipeline";
-import { search } from "../../src/server/ai/search";
-import { planQueryWithRules } from "../../src/server/ai/search-rules";
-import { generateBriefing } from "../../src/server/ai/briefing";
-import { resolveDatePhrase } from "../../src/server/ai/dates";
+import { InMemoryReader, seedData, SEED_TODAY } from "../memory-store";
+import { extractWithRules } from "../voice/rules-extract";
+import { buildReview } from "../voice/review";
+import { processVoiceNote, type VoiceNoteRecord, type VoiceNoteRepo } from "../voice/pipeline";
+import { search } from "../search";
+import { planQueryWithRules } from "../search-rules";
+import { generateBriefing } from "../briefing";
+import { resolveDatePhrase } from "../dates";
 import { OAKWOOD_EXTRACTION, OAKWOOD_TRANSCRIPT } from "./oakwood.fixture";
 import { FakeLlm } from "./fake-llm";
 

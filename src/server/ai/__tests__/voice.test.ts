@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { InMemoryReader, seedData, SEED_TODAY } from "../../src/server/ai/memory-store";
-import { buildReview } from "../../src/server/ai/voice/review";
-import { applyReview, ApplyError, type RelationshipWriter } from "../../src/server/ai/voice/apply";
-import { extractFromTranscript } from "../../src/server/ai/voice/extract";
+import { InMemoryReader, seedData, SEED_TODAY } from "../memory-store";
+import { buildReview } from "../voice/review";
+import { applyReview, ApplyError, type RelationshipWriter } from "../voice/apply";
+import { extractFromTranscript } from "../voice/extract";
 import { OAKWOOD_EXTRACTION, OAKWOOD_TRANSCRIPT } from "./oakwood.fixture";
 import { FakeLlm } from "./fake-llm";
 

@@ -1,4 +1,4 @@
-import type { Extraction } from "../../src/server/ai/voice/extract";
+import type { Extraction } from "../voice/extract";
 
 export const OAKWOOD_TRANSCRIPT =
   "I stopped by Oakwood Insurance today. Sarah mentioned that her birthday is January 15, she loves iced caramel coffee, and her daughter has a dance recital next weekend. The office really enjoyed the muffins I brought. I told Sarah I would stop by again in two weeks.";
