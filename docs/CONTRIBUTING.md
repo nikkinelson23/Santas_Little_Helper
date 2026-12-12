@@ -18,7 +18,8 @@ src/app/f/[token]/           public share-form pages (no login)
 src/app/api/v1/[[...route]]  mounts the Hono API (src/server/app.ts)
 src/server/routes/<feature>.ts  feature API routers
 src/server/ai/               all AI calls (server-only)
-src/lib/                     shared domain logic and Supabase clients
+src/features/<feature>/      feature domain logic and services
+src/lib/                     shared helpers and Supabase clients
 supabase/migrations/         SQL migrations (timestamped)
 supabase/tests/              RLS isolation tests
 ```
