@@ -105,6 +105,25 @@ begin
   exception when insufficient_privilege then null; end;
 
   -- ===== feature threads: add checks for your tables below this line =====
+
+  -- The Nice List (contacts and offices). Fuller tests: supabase/tests/nice_list_rls_and_search.sql
+  declare p uuid; o uuid; i uuid;
+  begin
+    insert into public.people (first_name, last_name) values ('Priya', 'Raman') returning id into p;
+    insert into public.organizations (name) values ('Brightwater Dental') returning id into o;
+    insert into public.affiliations (person_id, organization_id, role_title) values (p, o, 'Office manager');
+    insert into public.preferences (person_id, category_id, value)
+      values (p, (select id from public.preference_categories where slug = 'coffee_drinks' and account_id is null), 'Decaf oat-milk latte');
+    insert into public.interactions (kind, summary) values ('visit', 'Dropped off bagels') returning id into i;
+    insert into public.interaction_participants (interaction_id, organization_id) values (i, o);
+    if (select account_id from public.preferences where person_id = p) <> a then raise exception 'preference account_id not inherited'; end if;
+    if not exists (select 1 from public.search_nice_list('oat milk') where entity_id = p) then raise exception 'A cannot search own contact'; end if;
+    if jsonb_array_length(public.export_my_account() -> 'tables' -> 'people') <> 1 then raise exception 'export missing people'; end if;
+    begin
+      insert into public.people (account_id, first_name) values (b, 'Intruder');
+      raise exception 'A inserted a person into B account';
+    exception when insufficient_privilege then null; end;
+  end;
 end $$;
 
 -- ---- act as user B --------------------------------------------------------
@@ -118,6 +137,14 @@ begin
   select count(*) into n from storage.objects;                    if n <> 0 then raise exception 'B sees A files'; end if;
   select count(*) into n from public.api_keys;                    if n <> 0 then raise exception 'B sees A api keys'; end if;
   select count(*) into n from public.audit_events where account_id = a; if n <> 0 then raise exception 'B reads A audit'; end if;
+  -- The Nice List
+  select count(*) into n from public.people;           if n <> 0 then raise exception 'B sees A people'; end if;
+  select count(*) into n from public.organizations;    if n <> 0 then raise exception 'B sees A offices'; end if;
+  select count(*) into n from public.preferences;      if n <> 0 then raise exception 'B sees A preferences'; end if;
+  select count(*) into n from public.interactions;     if n <> 0 then raise exception 'B sees A interactions'; end if;
+  select count(*) into n from public.search_nice_list('priya'); if n <> 0 then raise exception 'B search finds A people'; end if;
+  update public.people set notes = 'x';
+  get diagnostics n = row_count;                       if n <> 0 then raise exception 'B updated A people'; end if;
 end $$;
 
 -- ---- anonymous ------------------------------------------------------------
@@ -127,6 +154,10 @@ do $$ begin
   begin
     perform 1 from public.spaces;
     raise exception 'anon can read spaces';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from public.people;
+    raise exception 'anon can read people';
   exception when insufficient_privilege then null; end;
 end $$;
 
