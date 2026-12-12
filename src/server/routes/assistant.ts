@@ -3,8 +3,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { requireUser, type AppEnv } from '../context'
-import { assertAiQuota, getAnthropic, recordAiUsage } from '../ai/client'
-import { ClaudeLlmClient, defaultModelConfig } from '../ai/llm'
+import { llmForRequest } from '../ai/request-llm'
 import { SupabaseReader, SupabaseVoiceNoteRepo, SupabaseWriter } from '../ai/adapters/supabase'
 import { todayIn } from '../ai/dates'
 import { generateBriefing } from '../ai/briefing'
@@ -12,7 +11,6 @@ import { SubjectNotFoundError } from '../ai/facts'
 import { search } from '../ai/search'
 import { ApplyError } from '../ai/voice/apply'
 import { processVoiceNote, refreshReview, saveVoiceNote } from '../ai/voice/pipeline'
-import { serverEnv } from '@/lib/env.server'
 
 // Santa's Notebook (typed or dictated notes), pre-visit briefings and natural-language search.
 // Works with no paid services: dictation runs in the browser, and without ANTHROPIC_API_KEY
@@ -22,15 +20,10 @@ export const assistant = new OpenAPIHono<AppEnv>()
 
 async function scope(c: Context<AppEnv>) {
   const { supabase, accountId, userId } = c.var
-  const { data: profile } = await supabase.from('profiles').select('time_zone, ai_enabled').eq('id', userId).single()
+  const { data: profile } = await supabase.from('profiles').select('time_zone').eq('id', userId).single()
   const timeZone = profile?.time_zone ?? 'UTC'
-  const aiOn = Boolean(serverEnv.ANTHROPIC_API_KEY) && profile?.ai_enabled !== false
-  const llm = !aiOn ? null : new ClaudeLlmClient({
-    client: getAnthropic(),
-    config: defaultModelConfig(process.env),
-    beforeCall: () => assertAiQuota(supabase, accountId, userId),
-    onUsage: (u) => recordAiUsage(supabase, { accountId, userId, task: u.task, model: u.model, usage: u.usage }),
-  })
+  const llm = await llmForRequest(supabase, accountId, userId)
+  const aiOn = llm !== null
   return {
     supabase, accountId, userId, timeZone, llm, aiOn,
     today: todayIn(timeZone),
