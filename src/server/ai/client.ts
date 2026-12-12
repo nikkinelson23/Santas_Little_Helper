@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { HTTPException } from 'hono/http-exception'
 import { requireServerEnv, serverEnv } from '@/lib/env.server'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 // The only place the Anthropic API key is read. It never leaves the server.
 // AI is OPTIONAL: with no key configured the app works fully without AI
@@ -31,14 +32,18 @@ export type AiUsage = {
   cache_read_input_tokens?: number | null
 }
 
-/** Logs one model call for cost tracking. Runs as the user, so RLS checks the account. */
+/**
+ * Logs one model call for cost tracking. Written with the service role (clients
+ * cannot insert into ai_usage), so pass an accountId you already verified
+ * through requireUser. The supabase argument is kept for API compatibility.
+ */
 export async function recordAiUsage(
-  supabase: SupabaseClient,
+  _supabase: SupabaseClient,
   args: { accountId: string; userId: string; task: string; model: string; usage?: AiUsage; audioSeconds?: number },
 ) {
   const u = args.usage ?? {}
   const input = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0)
-  const { error } = await supabase.from('ai_usage').insert({
+  const { error } = await createAdminClient().from('ai_usage').insert({
     account_id: args.accountId,
     user_id: args.userId,
     task: args.task,

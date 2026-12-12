@@ -89,6 +89,19 @@ begin
     raise exception 'key_hash readable by client';
   exception when insufficient_privilege then null; end;
 
+  -- a revoked key stays revoked
+  update public.api_keys set revoked_at = now() where name = 'Test';
+  begin
+    update public.api_keys set revoked_at = null where name = 'Test';
+    raise exception 'revoked API key was un-revoked';
+  exception when insufficient_privilege then null; end;
+
+  -- ai_usage is server-written only
+  begin
+    insert into public.ai_usage (task, model, user_id) values ('spoof', 'x', auth.uid());
+    raise exception 'client inserted ai_usage';
+  exception when insufficient_privilege then null; end;
+
   -- export contains only A's data
   if (public.export_my_account() -> 'tables' -> 'spaces') @> jsonb_build_array(jsonb_build_object('account_id', b)) then
     raise exception 'export leaked B data';
