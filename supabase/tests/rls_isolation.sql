@@ -105,6 +105,29 @@ begin
   exception when insufficient_privilege then null; end;
 
   -- ===== feature threads: add checks for your tables below this line =====
+
+  -- appreciation: gestures, gift ideas, budgets, policies, plans
+  insert into public.gestures (kind, title, cost) values ('coffee_delivery', 'Lattes for the front desk', 18.50);
+  insert into public.gift_ideas (title) values ('Hand-thrown mug');
+  insert into public.gift_policies (name, applies_to, max_per_gesture) values ('My limit', 'all', 50);
+  insert into public.appreciation_budgets (name, scope, period, amount) values ('Year', 'overall', 'year', 500);
+  insert into public.appreciation_plans (title) values ('Holiday treats');
+  begin
+    insert into public.gestures (account_id, kind, title) values (b, 'other', 'Intrusion');
+    raise exception 'A inserted a gesture into B account';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.gift_ideas (account_id, title) values (b, 'Intrusion');
+    raise exception 'A inserted a gift idea into B account';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.gesture_photos (gesture_id, storage_path, content_type)
+    select id, b::text || '/gifts/x.jpg', 'image/jpeg' from public.gestures limit 1;
+    raise exception 'A attached a photo path in B folder';
+  exception when check_violation then null; end;
+  if jsonb_array_length(public.export_my_account() -> 'tables' -> 'gestures') <> 1 then
+    raise exception 'export missing A gestures';
+  end if;
 end $$;
 
 -- ---- act as user B --------------------------------------------------------
@@ -118,6 +141,13 @@ begin
   select count(*) into n from storage.objects;                    if n <> 0 then raise exception 'B sees A files'; end if;
   select count(*) into n from public.api_keys;                    if n <> 0 then raise exception 'B sees A api keys'; end if;
   select count(*) into n from public.audit_events where account_id = a; if n <> 0 then raise exception 'B reads A audit'; end if;
+  select count(*) into n from public.gestures;             if n <> 0 then raise exception 'B sees A gestures'; end if;
+  select count(*) into n from public.gift_ideas;           if n <> 0 then raise exception 'B sees A gift ideas'; end if;
+  select count(*) into n from public.gift_policies;        if n <> 0 then raise exception 'B sees A gift policies'; end if;
+  select count(*) into n from public.appreciation_budgets; if n <> 0 then raise exception 'B sees A budgets'; end if;
+  select count(*) into n from public.appreciation_plans;   if n <> 0 then raise exception 'B sees A plans'; end if;
+  update public.gestures set title = 'Hacked' where account_id = a;
+  get diagnostics n = row_count;                           if n <> 0 then raise exception 'B updated A gestures'; end if;
 end $$;
 
 -- ---- anonymous ------------------------------------------------------------
@@ -127,6 +157,10 @@ do $$ begin
   begin
     perform 1 from public.spaces;
     raise exception 'anon can read spaces';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from public.gestures;
+    raise exception 'anon can read gestures';
   exception when insufficient_privilege then null; end;
 end $$;
 

@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception'
 import { account } from './routes/account'
 import { apiKeys } from './routes/api-keys'
 import { cron } from './routes/cron'
+import { appreciation } from './routes/appreciation'
 import { files } from './routes/files'
 
 // Versioned REST API. Feature threads: create src/server/routes/<feature>.ts
@@ -16,6 +17,7 @@ app.route('/', account)
 app.route('/', files)
 app.route('/', apiKeys)
 app.route('/', cron)
+app.route('/', appreciation)
 // app.route('/', contacts)   // contact & office profiles thread
 // app.route('/', assistant)  // voice notes & briefings thread
 
