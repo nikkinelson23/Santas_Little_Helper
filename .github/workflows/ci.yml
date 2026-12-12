@@ -45,4 +45,10 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -q -f scripts/supabase-shim.sql
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
-          for f in supabase/tests/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+      - name: Nice List seed and tests (privacy, validation, profiles, search)
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/seed/nice_list_seed.sql
+          for f in supabase/tests/nice_list_*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Share forms tests (links, submissions, review)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/share_forms.sql
