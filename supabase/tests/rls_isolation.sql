@@ -140,6 +140,13 @@ begin
     perform public.share_form_public(repeat('c', 64));
     raise exception 'client called share_form_public';
   exception when insufficient_privilege then null; end;
+  -- voice_notes (Santa's Notebook): private to the author, never cross-account.
+  insert into public.voice_notes (transcript, status) values ('Stopped by Brightwater Dental.', 'review_ready');
+  select count(*) into n from public.voice_notes; if n <> 1 then raise exception 'A sees % voice notes', n; end if;
+  begin
+    insert into public.voice_notes (account_id, transcript) values (b, 'x');
+    raise exception 'A wrote a voice note into B account';
+  exception when insufficient_privilege or check_violation then null; end;
 end $$;
 
 -- ---- act as user B --------------------------------------------------------
@@ -165,6 +172,9 @@ begin
   select count(*) into n from public.share_submissions;           if n <> 0 then raise exception 'B sees A share submissions'; end if;
   update public.share_invites set status = 'deactivated';
   get diagnostics n = row_count;                                   if n <> 0 then raise exception 'B changed A share invites'; end if;
+  select count(*) into n from public.voice_notes;                 if n <> 0 then raise exception 'B sees A voice notes'; end if;
+  update public.voice_notes set transcript = 'changed';
+  get diagnostics n = row_count;                                  if n <> 0 then raise exception 'B changed A voice notes'; end if;
 end $$;
 
 -- ---- anonymous ------------------------------------------------------------
