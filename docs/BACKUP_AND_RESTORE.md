@@ -4,11 +4,11 @@
 
 | Layer | What | Where | Retention | Setup |
 |---|---|---|---|---|
-| 1. Supabase daily backups | Whole database | Supabase | 7 days | Automatic on **Pro** ($25/mo). Free plan has **none**. |
-| 2. Nightly encrypted off-site backup | Database (app tables, users, storage index) + all files | GitHub Actions artifact in your private repo | 30 days | One-time setup below |
+| 1. Nightly encrypted backup (**your main backup on the free plan**) | Database (app tables, users, storage index) + all files | GitHub Actions artifact in your private repo | 7 days | One-time setup below |
+| 2. Supabase daily backups | Whole database | Supabase | 7 days | Only on Pro ($25/mo); not used in the $0 setup |
 | 3. Manual backup to your computer | Same as layer 2 | Your laptop / personal cloud drive | You decide | `pnpm backup` |
 | 4. In-app export | One user's data as JSON + CSV + files | Downloaded ZIP | — | Settings → Download my data |
-| Optional: Point-in-time recovery | Restore to any second | Supabase | 7+ days | Pro add-on, about $100/mo; not needed for personal use |
+
 
 ## One-time setup for the nightly backup 🔑 ⏱ 10 min
 
@@ -19,7 +19,7 @@
    - Variables tab: `BACKUPS_ENABLED` = `true`.
 4. **Actions → Nightly encrypted backup → Run workflow** once, and check the run uploads an artifact.
 
-The workflow runs daily at 10:23 UTC (2:23 AM Pacific). Files are AES-256 encrypted with your passphrase before upload.
+The workflow runs daily at 10:23 UTC (2:23 AM Pacific). Files are AES-256 encrypted with your passphrase before upload. Artifacts are kept 7 days to stay inside GitHub's free 500 MB; once a month, download the newest one to your computer or personal cloud drive for longer history.
 
 ## Manual backup
 
@@ -32,7 +32,7 @@ Needs `pg_dump` 17 and `gpg`. `backups/` is git-ignored.
 
 ## Restore drill (do this once now, then every 3 months) ⏱ 20 min
 
-1. Create a **new, empty** Supabase project (`slh-restore-test`).
+1. Create a **new, empty** Supabase project (`slh-restore-test`). The free plan allows 2 active projects, so this fits; delete it afterwards.
 2. `npx supabase link --project-ref <test-ref> && npx supabase db push` so the schema, functions and policies exist.
 3. Download the latest backup artifact from GitHub Actions and run:
    ```bash
@@ -42,7 +42,7 @@ Needs `pg_dump` 17 and `gpg`. `backups/` is git-ignored.
 4. Point a local `.env.local` at the test project, sign in, and spot-check a few fictional people and photos.
 5. Delete the test project.
 
-To recover production from Supabase's own backup instead: Supabase → **Database → Backups** → pick a day → Restore (replaces the current database).
+On the free plan, restoring production means running the same steps against the production project. (On Supabase Pro you could instead use Database → Backups → Restore.)
 
 ## In-app export
 
@@ -54,4 +54,4 @@ API: `POST /api/v1/export`.
 
 Settings → **Delete account** (type `DELETE MY ACCOUNT`) permanently removes, in order: every file in the account's folders, the account row (which cascades to every table), and the login itself. API: `POST /api/v1/account/delete` with `{"confirm":"DELETE MY ACCOUNT"}`.
 
-Deleted data still exists in Supabase's daily backups for up to 7 days and in the encrypted nightly artifacts for up to 30 days, then ages out. Mention this in the privacy policy.
+Deleted data can still exist in the encrypted nightly backups for up to 7 days (and in any backup you downloaded yourself), then ages out. Mention this in the privacy policy.

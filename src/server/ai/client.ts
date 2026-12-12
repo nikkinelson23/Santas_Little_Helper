@@ -5,7 +5,19 @@ import { HTTPException } from 'hono/http-exception'
 import { requireServerEnv, serverEnv } from '@/lib/env.server'
 
 // The only place the Anthropic API key is read. It never leaves the server.
+// AI is OPTIONAL: with no key configured the app works fully without AI
+// (typed notes, browser dictation, manual updates) and costs nothing.
 let anthropic: Anthropic | undefined
+
+/** True when a Claude API key is configured. Features must hide AI when false. */
+export function aiAvailable(): boolean {
+  return Boolean(serverEnv.ANTHROPIC_API_KEY)
+}
+
+/** True when server-side speech-to-text is configured (otherwise use browser dictation). */
+export function transcriptionAvailable(): boolean {
+  return Boolean(serverEnv.DEEPGRAM_API_KEY)
+}
 
 export function getAnthropic(): Anthropic {
   anthropic ??= new Anthropic({ apiKey: requireServerEnv('ANTHROPIC_API_KEY') })
@@ -39,10 +51,13 @@ export async function recordAiUsage(
 }
 
 /**
- * Throws 403 if the user turned AI off, and 429 if the account exceeded its
+ * Throws 503 if no AI key is configured, 403 if the user turned AI off, and 429 if the account exceeded its
  * rolling 24-hour call limit (AI_DAILY_CALL_LIMIT). Call before every model call.
  */
 export async function assertAiQuota(supabase: SupabaseClient, accountId: string, userId: string) {
+  if (!aiAvailable()) {
+    throw new HTTPException(503, { message: 'AI is not set up for this app. Everything else works without it.' })
+  }
   const { data: profile } = await supabase.from('profiles').select('ai_enabled').eq('id', userId).single()
   if (profile && profile.ai_enabled === false) {
     throw new HTTPException(403, { message: 'AI features are turned off in Settings' })

@@ -25,8 +25,9 @@
 - Server secrets live only in Vercel environment variables (Production, marked Sensitive) and are read through `src/lib/env.server.ts`, which uses `server-only` so a client import fails the build.
 - `pnpm check:secrets` scans the built browser bundle for key patterns and secret variable names; CI fails if any appear. `.gitignore` excludes `.env*` and local backups.
 
-## AI
+## AI (optional)
 
+- AI is off unless an `ANTHROPIC_API_KEY` is configured; `/api/v1/me` reports `ai_available` so screens hide AI features. Without it, nothing is sent to any AI provider.
 - Claude and Deepgram are called only from server code (`src/server/ai/*`). Keys never reach the phone.
 - Per-account rolling 24-hour call limit (`AI_DAILY_CALL_LIMIT`), an "AI off" setting per user, and usage logging (`ai_usage`) for cost tracking.
 - Anthropic's API terms exclude training on API data by default. Send only the records a feature needs.
@@ -43,4 +44,4 @@ Sign-up, exports and API-key changes are recorded in `audit_events` (append-only
 ## Before inviting other users
 
 - Replace the draft `/privacy` page with a reviewed privacy policy and terms.
-- Set up custom SMTP (see SETUP.md), move Supabase to Pro, and consider Vercel Pro if the app becomes commercial (Hobby is for personal, non-commercial use).
+- Set up Resend SMTP (free tier), consider Supabase Pro for managed backups, and Vercel Pro if the app becomes commercial (Hobby is for personal, non-commercial use).

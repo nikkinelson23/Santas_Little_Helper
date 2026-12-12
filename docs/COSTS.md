@@ -1,33 +1,32 @@
-# Operating costs
+# Operating costs: $0 setup
 
-Prices checked 2026-12-12 (USD, before tax). Vendors change prices; re-check their pricing pages once a year.
+Santa's Little Helper is set up to run for **$0 a month** on free plans. Prices and limits checked 2026-12-12; vendors change them, so re-check once a year.
 
-## Personal use (you alone)
-
-| Service | Plan | Monthly | Notes |
+| Service | Plan | Cost | Free-plan limits that matter |
 |---|---|---|---|
-| Supabase | **Pro** | **$25** | Recommended before storing real data: daily backups (7 days), never pauses, 8 GB database, 100 GB files included. Free plan works for testing but has no backups and pauses after 1 week of inactivity. |
-| Vercel | Hobby | $0 | Personal, non-commercial use. Includes 1M function calls/month, daily cron jobs, 5-minute function limit. |
-| GitHub | Free | $0 | Private repo, Actions minutes for CI and nightly backups well within free limits. |
-| Claude API (Anthropic) | Pay as you go | **~$5-10** | Estimate for ~5 voice notes a day plus ~2 briefings a day on Claude Opus 5.5 ($4 / $20 per million input/output tokens). Claude Sonnet 5.5 ($2 / $10) roughly halves this; Claude Haiku 5.5 ($0.10 / $0.50) makes it pennies for simple extraction. |
-| Deepgram (voice transcription) | Pay as you go | ~$0.65 | ~150 minutes a month at $0.0043/min. The $200 sign-up credit covers years of personal use. |
-| Resend (sign-in emails) | Free | $0 | 3,000 emails/month, 100/day. |
-| Domain (optional) | — | ~$1-2 | ~$10-20 per year. |
-| **Total** | | **≈ $30-37 / month** | About $25 of this is Supabase Pro. Testing on free plans only: ≈ $5-10 (AI usage). |
+| GitHub | Free | $0 | Private repo; 2,000 Actions minutes/month (CI + nightly backup use well under 200); 500 MB artifact storage (backups kept 7 days). |
+| Vercel | Hobby | $0 | Personal, non-commercial use only. 1M function calls/month, daily cron jobs, 5-minute function limit. |
+| Supabase | Free | $0 | 500 MB database, 1 GB file storage, 5 GB egress, 2 active projects. **No automatic backups** (our nightly GitHub backup covers this). **Pauses after 7 days with no activity** (our daily cron and nightly backup keep it active; a paused project can be resumed from the dashboard with data intact). |
+| Sign-in emails | Supabase built-in email | $0 | Low hourly sending limit; fine for one person signing in occasionally. Resend's free tier (3,000/month) is an optional upgrade, still $0. |
+| AI (Claude) | **Not used** | $0 | Optional. With no key, AI features are hidden; notes, dictation and all records work normally. |
+| Voice transcription | Browser dictation | $0 | Uses the phone's built-in speech-to-text (Safari/Chrome). Deepgram is optional; its $200 sign-up credit would also be $0 out of pocket. |
+| Domain | Not used | $0 | Use the free `*.vercel.app` address. |
+| **Total** | | **$0 / month** | No credit card needed for any required service. |
 
-### Cost guards already built in
+## Staying inside the free limits
 
-- `AI_DAILY_CALL_LIMIT` (default 200 calls per account per 24 h) blocks runaway AI spend.
-- Every AI call is logged in `ai_usage` (tokens, model, audio seconds) so costs can be checked per month.
-- Set a **monthly spend limit** in the Anthropic Console (Billing → Limits) and keep Supabase's **spend cap** on (default).
-- Supabase Pro includes $10/month of compute credit, which covers the default Micro instance.
+- **Files (1 GB):** photos are resized before upload where possible; raw voice audio is deleted after transcription when Settings → audio retention is 0 days (recommended on the free plan).
+- **Database (500 MB):** text records are tiny; thousands of contacts and notes fit easily.
+- **Backups:** nightly encrypted database dump to GitHub, kept 7 days. Download one to your own computer or personal cloud drive monthly for longer history.
+- **Keep it awake:** the daily Vercel cron (`/api/v1/cron/cleanup`) runs a database query, and the nightly backup connects to the database, so the project shouldn't hit 7 idle days. If it ever pauses, open the Supabase dashboard and click Restore project.
 
-## If you invite other users later (rough guide)
+## Optional paid upgrades (only if you choose later)
 
-| Users | Expected change |
-|---|---|
-| Up to ~100 | Same plans. AI ≈ $1-3 per active user per month. Move to **Vercel Pro ($20/mo)** if the app becomes commercial (Hobby is non-commercial only). |
-| 100-1,000 | Supabase Pro still fits (100k monthly active users included). Possibly Resend Pro ($20/mo) for email volume. Consider per-plan AI limits. |
-| Teams / CRM sync | Same infrastructure; costs follow AI and storage usage. |
+| Upgrade | Price | What it adds |
+|---|---|---|
+| Claude API key | Pay per use, about $5-10/month for personal use on Claude Opus 5.5 ($4 / $20 per million tokens); Claude Haiku 5.5 is pennies | AI-organized notes and pre-visit briefings. Protected by a daily call cap and an Anthropic spend limit. |
+| Supabase Pro | $25/month | Daily managed backups, never pauses, 8 GB database, 100 GB files |
+| Vercel Pro | $20/month | Required only if the app becomes commercial |
+| Custom domain | ~$10-20/year | Your own web address |
 
-Optional add-ons not needed now: Supabase point-in-time recovery (~$100/mo), Vercel password protection ($20/mo), error monitoring such as Sentry (free tier available).
+Nothing in the code requires any of these. Turning AI on is just adding `ANTHROPIC_API_KEY` in Vercel and redeploying.

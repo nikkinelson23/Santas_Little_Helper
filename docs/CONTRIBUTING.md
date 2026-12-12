@@ -58,6 +58,8 @@ Public/anonymous writes (share forms) go through a `security definer` function o
 
 ## Secrets and AI
 
+- **The app must work fully at $0 with no AI key.** Check `aiAvailable()` (server) or `ai_available` from `GET /api/v1/me` (client) and hide AI features when false. Voice capture falls back to browser dictation (Web Speech API) when `transcription_available` is false; typed notes always work.
+
 - Only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` may be public. Everything else is server-only and read via `src/lib/env.server.ts`.
 - AI calls only from `src/server/ai/*` (`import 'server-only'`). Call `assertAiQuota()` before and `recordAiUsage()` after each model call. The AI suggests; the user confirms before any profile changes.
 

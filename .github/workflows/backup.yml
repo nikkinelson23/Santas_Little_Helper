@@ -35,5 +35,5 @@ jobs:
         with:
           name: slh-backup-${{ github.run_id }}
           path: backups/*.gpg
-          retention-days: 30
+          retention-days: 7 # keeps artifact storage inside GitHub's free 500 MB
           if-no-files-found: error

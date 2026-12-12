@@ -2,6 +2,7 @@ import 'server-only'
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { aiAvailable, transcriptionAvailable } from '../ai/client'
 import { requireUser, type AppEnv } from '../context'
 import { buildAccountExport } from '../export'
 import { deleteAccountObjects, EXPORT_BUCKET, USER_BUCKETS } from '../storage'
@@ -14,6 +15,8 @@ const Me = z.object({
   display_name: z.string().nullable(),
   time_zone: z.string(),
   ai_enabled: z.boolean(),
+  ai_available: z.boolean().describe('Server has an AI key configured; hide AI features when false'),
+  transcription_available: z.boolean().describe('Server speech-to-text configured; otherwise use browser dictation'),
 })
 
 account.openapi(
@@ -32,7 +35,16 @@ account.openapi(
       .eq('id', c.var.userId)
       .single()
     if (error) throw new HTTPException(500, { message: error.message })
-    return c.json({ user_id: c.var.userId, account_id: c.var.accountId, ...data }, 200)
+    return c.json(
+      {
+        user_id: c.var.userId,
+        account_id: c.var.accountId,
+        ...data,
+        ai_available: aiAvailable(),
+        transcription_available: transcriptionAvailable(),
+      },
+      200,
+    )
   },
 )
 
