@@ -6,6 +6,7 @@ import { apiKeys } from './routes/api-keys'
 import { cron } from './routes/cron'
 import { files } from './routes/files'
 import { contacts } from './routes/contacts'
+import { reminders, remindersCron } from './routes/reminders'
 
 // Versioned REST API. Feature threads: create src/server/routes/<feature>.ts
 // exporting an OpenAPIHono<AppEnv> that uses requireUser, then mount it below.
@@ -18,6 +19,8 @@ app.route('/', files)
 app.route('/', apiKeys)
 app.route('/', cron)
 app.route('/', contacts)
+app.route('/', reminders)
+app.route('/', remindersCron)
 // app.route('/', assistant)  // voice notes & briefings thread
 
 app.doc31('/openapi.json', {
