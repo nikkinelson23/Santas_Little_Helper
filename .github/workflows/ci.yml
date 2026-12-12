@@ -45,4 +45,4 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -q -f scripts/supabase-shim.sql
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+          for f in supabase/tests/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done

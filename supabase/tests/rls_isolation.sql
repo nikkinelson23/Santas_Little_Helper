@@ -105,6 +105,23 @@ begin
   exception when insufficient_privilege then null; end;
 
   -- ===== feature threads: add checks for your tables below this line =====
+
+  -- share forms: A's invite; sealed token is not client-readable; no client inserts of submissions
+  insert into public.share_invites (kind, label, questions, token_hash, token_sealed)
+  values ('individual', 'Isolation test', array['name'], repeat('c', 64), 'sealed');
+  begin
+    perform token_sealed from public.share_invites;
+    raise exception 'share token_sealed readable by client';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.share_submissions (account_id, invite_id, answers)
+    select account_id, id, '{}' from public.share_invites limit 1;
+    raise exception 'client inserted a share submission';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.share_form_public(repeat('c', 64));
+    raise exception 'client called share_form_public';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 -- ---- act as user B --------------------------------------------------------
@@ -118,6 +135,10 @@ begin
   select count(*) into n from storage.objects;                    if n <> 0 then raise exception 'B sees A files'; end if;
   select count(*) into n from public.api_keys;                    if n <> 0 then raise exception 'B sees A api keys'; end if;
   select count(*) into n from public.audit_events where account_id = a; if n <> 0 then raise exception 'B reads A audit'; end if;
+  select count(*) into n from public.share_invites;               if n <> 0 then raise exception 'B sees A share invites'; end if;
+  select count(*) into n from public.share_submissions;           if n <> 0 then raise exception 'B sees A share submissions'; end if;
+  update public.share_invites set status = 'deactivated';
+  get diagnostics n = row_count;                                   if n <> 0 then raise exception 'B changed A share invites'; end if;
 end $$;
 
 -- ---- anonymous ------------------------------------------------------------
@@ -127,6 +148,18 @@ do $$ begin
   begin
     perform 1 from public.spaces;
     raise exception 'anon can read spaces';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from public.share_invites;
+    raise exception 'anon can read share invites';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from public.share_submissions;
+    raise exception 'anon can read share submissions';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.share_form_submit(repeat('c', 64), '{}'::jsonb, 'x');
+    raise exception 'anon called share_form_submit directly';
   exception when insufficient_privilege then null; end;
 end $$;
 
