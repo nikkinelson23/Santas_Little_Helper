@@ -1,136 +1,142 @@
 "use client";
 /**
- * Santa's Notebook capture: tap the mic, talk, tap again. Or type instead.
- * Recording is for the user's own dictated notes; the disclosure says so.
+ * Santa's Notebook capture. Tap the mic and talk, or type. Dictation uses the
+ * browser's built-in speech recognition (free; no audio is uploaded to us).
+ * The words land in the box so you can fix anything before organizing.
  */
 import { useEffect, useRef, useState } from "react";
-import { assistantApi, uploadRecording, type VoiceNoteRecord } from "./api";
+import { assistantApi, type VoiceNoteRecord } from "./api";
 import s from "./assistant.module.css";
 
-type Phase = "idle" | "recording" | "working" | "error";
-const MAX_SECONDS = 180;
+// Minimal typings for the Web Speech API (not in TypeScript's DOM lib everywhere).
+interface SpeechResultEvent { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }
+interface Recognition {
+  lang: string; continuous: boolean; interimResults: boolean;
+  start(): void; stop(): void;
+  onresult: ((e: SpeechResultEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+}
+type RecognitionCtor = new () => Recognition;
 
-function pickMimeType(): string {
-  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
-  return types.find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)) ?? "";
+function getRecognition(): RecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
 export function VoiceCapture(props: {
   startedFrom?: { type: "person" | "organization"; id: string };
   onReady: (note: VoiceNoteRecord) => void;
 }) {
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [seconds, setSeconds] = useState(0);
-  const [typing, setTyping] = useState(false);
+  const [supported, setSupported] = useState<boolean | null>(null);
+  const [listening, setListening] = useState(false);
   const [text, setText] = useState("");
+  const [interim, setInterim] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
-  const lastBlob = useRef<Blob | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const rec = useRef<Recognition | null>(null);
+  const wantOn = useRef(false);
 
-  useEffect(() => () => { if (timer.current) clearInterval(timer.current); recorder.current?.stream.getTracks().forEach((t) => t.stop()); }, []);
+  useEffect(() => {
+    setSupported(!!getRecognition());
+    return () => { wantOn.current = false; rec.current?.stop(); };
+  }, []);
 
-  async function start() {
+  function start() {
+    const Ctor = getRecognition();
+    if (!Ctor) return;
     setError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = pickMimeType();
-      const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      chunks.current = [];
-      rec.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
-      rec.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        lastBlob.current = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" });
-        void send(lastBlob.current);
-      };
-      rec.start(1000);
-      recorder.current = rec;
-      setSeconds(0);
-      setPhase("recording");
-      timer.current = setInterval(() => setSeconds((n) => { if (n + 1 >= MAX_SECONDS) stop(); return n + 1; }), 1000);
-    } catch {
-      setError("Microphone access is off. Allow it in your browser settings, or type your note instead.");
-      setTyping(true);
-    }
+    const r = new Ctor();
+    r.lang = navigator.language || "en-US";
+    r.continuous = true;
+    r.interimResults = true;
+    r.onresult = (e) => {
+      let finalText = "";
+      let pending = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) finalText += res[0].transcript;
+        else pending += res[0].transcript;
+      }
+      if (finalText) setText((t) => (t ? `${t.trimEnd()} ` : "") + finalText.trim());
+      setInterim(pending);
+    };
+    r.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        wantOn.current = false;
+        setError("Microphone access is off. Allow it in your browser settings, or type your note.");
+      }
+    };
+    // Some browsers stop after a pause; keep going until the user taps stop.
+    r.onend = () => {
+      setInterim("");
+      if (wantOn.current) { try { r.start(); return; } catch { /* fall through */ } }
+      setListening(false);
+    };
+    rec.current = r;
+    wantOn.current = true;
+    r.start();
+    setListening(true);
   }
 
   function stop() {
-    if (timer.current) clearInterval(timer.current);
-    if (recorder.current?.state === "recording") recorder.current.stop();
+    wantOn.current = false;
+    rec.current?.stop();
+    setListening(false);
   }
 
-  async function send(blob: Blob) {
-    setPhase("working");
+  async function organize() {
+    if (listening) stop();
+    const note = text.trim();
+    if (!note) return;
+    setBusy(true);
+    setError(null);
     try {
-      const path = await uploadRecording(blob);
-      finish(await assistantApi.createFromAudio(path, props.startedFrom));
+      const result = await assistantApi.createFromText(note, props.startedFrom);
+      if (result.status === "failed") throw new Error("I couldn't organize this note. Your words are still here; try again.");
+      setText("");
+      props.onReady(result);
     } catch (e) {
-      setPhase("error");
       setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
     }
   }
-
-  async function sendText() {
-    if (!text.trim()) return;
-    setPhase("working");
-    try {
-      finish(await assistantApi.createFromText(text.trim(), props.startedFrom));
-    } catch (e) {
-      setPhase("error");
-      setError(e instanceof Error ? e.message : "Something went wrong.");
-    }
-  }
-
-  function finish(note: VoiceNoteRecord) {
-    if (note.status === "failed") {
-      setPhase("error");
-      setError(note.transcript ? "I couldn't organize this note. Your words are saved; try again in a moment." : note.error ?? "I couldn't hear anything in that recording.");
-      return;
-    }
-    setPhase("idle");
-    setText("");
-    props.onReady(note);
-  }
-
-  const mm = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
   return (
     <section className={s.capture} aria-live="polite">
-      {!typing ? (
+      {supported && (
         <>
-          <button
-            type="button"
-            className={`${s.mic} ${phase === "recording" ? s.micOn : ""}`}
-            onClick={phase === "recording" ? stop : start}
-            disabled={phase === "working"}
-            aria-label={phase === "recording" ? "Stop recording" : "Record a note"}
-          >
+          <button type="button" className={`${s.mic} ${listening ? s.micOn : ""}`} onClick={listening ? stop : start} disabled={busy} aria-label={listening ? "Stop dictating" : "Dictate a note"} aria-pressed={listening}>
             <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-              {phase === "recording" ? <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /> : <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>}
+              {listening ? <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /> : <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>}
             </svg>
           </button>
-          <p className={s.captureLabel}>
-            {phase === "recording" ? `Listening… ${mm}  ·  tap to finish` : phase === "working" ? "Organizing your note…" : "Tap and tell me what happened"}
-          </p>
-          <p className={s.disclosure}>For your own notes after a visit. Please don't record other people without their knowledge.</p>
+          <p className={s.captureLabel}>{listening ? "Listening… tap to stop" : "Tap and tell me what happened"}</p>
         </>
-      ) : (
-        <div className={s.typeBox}>
-          <label htmlFor="note-text" className={s.eyebrow}>Type your note</label>
-          <textarea id="note-text" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Stopped by Oakwood Insurance. Sarah's birthday is January 15…" />
-          <button type="button" className={s.primary} onClick={sendText} disabled={phase === "working" || !text.trim()}>
-            {phase === "working" ? "Organizing…" : "Organize my note"}
-          </button>
-        </div>
       )}
+      {supported === false && (
+        <p className={s.meta}>Tip: tap the microphone on your keyboard to dictate into the box below.</p>
+      )}
+      <div className={s.typeBox}>
+        <label htmlFor="note-text" className={s.eyebrow}>Your note</label>
+        <textarea
+          id="note-text"
+          rows={5}
+          value={interim ? `${text}${text ? " " : ""}${interim}` : text}
+          onChange={(e) => setText(e.target.value)}
+          readOnly={listening}
+          placeholder="Stopped by Brightwater Dental. Priya's birthday is December 22…"
+        />
+        <button type="button" className={s.primary} onClick={organize} disabled={busy || !text.trim()}>
+          {busy ? "Organizing…" : "Organize my note"}
+        </button>
+      </div>
+      <p className={s.disclosure}>
+        For your own notes after a visit, not for recording other people. Dictation uses your browser&apos;s built-in speech service; only the text is saved.
+      </p>
       {error && <p className={s.error} role="alert">{error}</p>}
-      {phase === "error" && lastBlob.current && !typing && (
-        <button type="button" className={s.link} onClick={() => send(lastBlob.current!)}>Try again</button>
-      )}
-      <button type="button" className={s.link} onClick={() => setTyping((t) => !t)} disabled={phase === "recording" || phase === "working"}>
-        {typing ? "Use the microphone instead" : "Type instead"}
-      </button>
     </section>
   );
 }

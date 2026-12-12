@@ -109,3 +109,43 @@ export function isVagueDatePhrase(phrase: string | null | undefined): boolean {
 export function formatMonthDay(month: number, day: number): string {
   return new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 }
+
+const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+/**
+ * Broader resolver for spoken dates, used by the free (no-AI) organizer.
+ * Handles offsets ("in two weeks"), weekdays ("Friday", "next Friday"),
+ * weekends and "next week". Returns null when it can't tell.
+ */
+export function resolveDatePhrase(phrase: string, base: string): string | null {
+  const exact = resolveOffsetPhrase(phrase, base);
+  if (exact) return exact;
+  const p = phrase.toLowerCase();
+  const monday = addDays(base, -weekdayIndex(base));
+  if (/\bnext weekend\b/.test(p)) return addDays(monday, 12);
+  if (/\bthis weekend\b/.test(p)) return weekdayIndex(base) >= 5 ? base : addDays(monday, 5);
+  if (/\bnext week\b/.test(p)) return addDays(monday, 7);
+  const wd = WEEKDAYS.findIndex((d) => new RegExp(`\\b${d}\\b`).test(p));
+  if (wd >= 0) {
+    if (/\bnext\s+\w+day\b/.test(p)) return addDays(monday, 7 + wd);
+    const diff = (wd - weekdayIndex(base) + 7) % 7 || 7;
+    return addDays(base, diff);
+  }
+  return null;
+}
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const MONTH_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+
+/** Finds "January 15", "Jan 15th", "15th of January" or "1/15" in text. */
+export function findMonthDay(text: string): { month: number; day: number; year?: number } | null {
+  const t = text.toLowerCase();
+  const toMonth = (m: string) => MONTHS.findIndex((x) => x.startsWith(m.slice(0, 3))) + 1;
+  let m = t.match(new RegExp(`\\b${MONTH_RE}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b`));
+  if (m) return { month: toMonth(m[1]), day: Number(m[2]), year: m[3] ? Number(m[3]) : undefined };
+  m = t.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+of\\s+${MONTH_RE}\\b`));
+  if (m) return { month: toMonth(m[2]), day: Number(m[1]) };
+  m = t.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+  if (m && Number(m[1]) <= 12) return { month: Number(m[1]), day: Number(m[2]) };
+  return null;
+}

@@ -11,6 +11,7 @@ import type { Organization, Person, RelationshipReader, SubjectRef } from "./dom
 import { PREFERENCE_CATEGORIES, personName } from "./domain";
 import { addDays, daysBetween, formatMonthDay, nextOccurrence, resolveRange, type RelativeRange } from "./dates";
 import { normalize, overlap, stem, stemTokens } from "./text";
+import { planQueryWithRules } from "./search-rules";
 
 const RANGES = ["today", "this_week", "next_week", "next_7_days", "next_30_days", "this_month", "next_month"] as const;
 
@@ -78,8 +79,14 @@ export async function planQuery(llm: LlmClient, question: string, todayIso: stri
   });
 }
 
-export async function search(llm: LlmClient, reader: RelationshipReader, question: string, todayIso: string, accountId?: string): Promise<SearchAnswer> {
-  const plan = await planQuery(llm, question, todayIso, accountId);
+/** With an LlmClient, Claude reads the question; without one, simple patterns do. Either way the app runs the query. */
+export async function search(llm: LlmClient | null, reader: RelationshipReader, question: string, todayIso: string, accountId?: string): Promise<SearchAnswer> {
+  let plan: QueryPlan;
+  try {
+    plan = llm ? await planQuery(llm, question, todayIso, accountId) : planQueryWithRules(question);
+  } catch {
+    plan = planQueryWithRules(question);
+  }
   return runPlan(reader, question, plan, todayIso);
 }
 

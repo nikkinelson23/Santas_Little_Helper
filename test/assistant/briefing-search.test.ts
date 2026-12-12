@@ -43,10 +43,10 @@ describe("briefing", () => {
     expect(llm.calls[0].prompt).toContain("[f1] (team_member) Sarah Kim, Office Manager");
   });
 
-  it("still returns facts when the AI is unavailable", async () => {
+  it("still returns facts, with simple ideas, when the AI is unavailable", async () => {
     const llm = { generateJson: async () => { throw new Error("down"); }, generateText: async () => "" };
     const b = await generateBriefing(reader(), oakwood, { todayIso: SEED_TODAY, llm });
-    expect(b.suggestions.status).toBe("unavailable");
+    expect(b.model).toBe("rules");
     expect(b.sections.find((s) => s.key === "who")!.facts).toHaveLength(3);
   });
 });

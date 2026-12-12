@@ -22,7 +22,7 @@ export function BriefingView(props: { type: "person" | "organization"; id: strin
     <div>
       <p className={s.eyebrow}>Checking It Twice · Briefing</p>
       <h1 className={s.title}>{b.subjectName}</h1>
-      <p className={s.meta}>From your notes. Everything below the gold card is a suggestion.</p>
+      <p className={s.meta}>Everything here comes from your notes, except the gold card, which holds suggestions.</p>
 
       {b.sections.map((sec) => (
         <section key={sec.key} className={s.card}>

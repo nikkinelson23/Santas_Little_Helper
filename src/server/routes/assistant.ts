@@ -12,26 +12,27 @@ import { SubjectNotFoundError } from '../ai/facts'
 import { search } from '../ai/search'
 import { ApplyError } from '../ai/voice/apply'
 import { processVoiceNote, refreshReview, saveVoiceNote } from '../ai/voice/pipeline'
-import { DeepgramTranscriber } from '../ai/voice/transcribe'
 import { serverEnv } from '@/lib/env.server'
 
 // Santa's Notebook (typed or dictated notes), pre-visit briefings and natural-language search.
-// The AI only proposes; profiles change only when the user saves accepted items.
+// Works with no paid services: dictation runs in the browser, and without ANTHROPIC_API_KEY
+// (or with AI turned off in Settings) a free rule-based organizer, briefing and search are used.
+// Either way the assistant only proposes; profiles change only when the user saves accepted items.
 export const assistant = new OpenAPIHono<AppEnv>()
 
 async function scope(c: Context<AppEnv>) {
   const { supabase, accountId, userId } = c.var
-  const { data: profile } = await supabase.from('profiles').select('time_zone, audio_retention_days').eq('id', userId).single()
+  const { data: profile } = await supabase.from('profiles').select('time_zone, ai_enabled').eq('id', userId).single()
   const timeZone = profile?.time_zone ?? 'UTC'
-  const llm = new ClaudeLlmClient({
+  const aiOn = Boolean(serverEnv.ANTHROPIC_API_KEY) && profile?.ai_enabled !== false
+  const llm = !aiOn ? null : new ClaudeLlmClient({
     client: getAnthropic(),
     config: defaultModelConfig(process.env),
     beforeCall: () => assertAiQuota(supabase, accountId, userId),
     onUsage: (u) => recordAiUsage(supabase, { accountId, userId, task: u.task, model: u.model, usage: u.usage }),
   })
   return {
-    supabase, accountId, userId, timeZone, llm,
-    retentionDays: profile?.audio_retention_days ?? 30,
+    supabase, accountId, userId, timeZone, llm, aiOn,
     today: todayIn(timeZone),
     reader: new SupabaseReader(supabase),
     // Reminders and appreciation writers plug in here when those features merge;
@@ -49,44 +50,36 @@ const jsonBody = <T extends z.ZodType>(schema: T) => ({ body: { required: true, 
 assistant.openapi(
   createRoute({
     middleware: [requireUser] as const,
+    method: 'get',
+    path: '/assistant/status',
+    tags: ['Assistant'],
+    summary: 'Whether smart (AI) organizing is on. Notes, briefings and Ask work either way.',
+    responses: { 200: ok(z.object({ ai: z.boolean(), dictation: z.literal('browser') })) },
+  }),
+  async (c) => {
+    const s = await scope(c)
+    return c.json({ ai: s.aiOn, dictation: 'browser' as const }, 200)
+  },
+)
+
+assistant.openapi(
+  createRoute({
+    middleware: [requireUser] as const,
     method: 'post',
     path: '/assistant/notes',
     tags: ['Assistant'],
     summary: 'Organize a typed or dictated note into proposed updates for review',
-    description:
-      'Send `transcript` for a typed note, or `audio_path` for a recording uploaded with /files/upload-url (bucket voice-notes). Nothing is saved to profiles; the response holds the review.',
-    request: jsonBody(
-      z.object({
-        transcript: z.string().min(1).max(20000).optional(),
-        audio_path: z.string().max(400).optional(),
-        started_from: Subject.optional(),
-      }).refine((v) => v.transcript || v.audio_path, 'Send transcript or audio_path'),
-    ),
+    description: 'Send the note text (dictation happens in the browser; no audio is uploaded). Nothing is saved to profiles; the response holds the review.',
+    request: jsonBody(z.object({ transcript: z.string().trim().min(1).max(20000), started_from: Subject.optional() })),
     responses: { 201: ok(), 502: ok() },
   }),
   async (c) => {
     const input = c.req.valid('json')
     const s = await scope(c)
-    if (input.audio_path && !input.audio_path.startsWith(`${s.accountId}/`)) throw new HTTPException(404, { message: 'Recording not found' })
-    let audio: { kind: 'url'; url: string } | undefined
-    if (input.audio_path) {
-      const { data, error } = await s.supabase.storage.from('voice-notes').createSignedUrl(input.audio_path, 600)
-      if (error || !data) throw new HTTPException(404, { message: 'Recording not found' })
-      audio = { kind: 'url', url: data.signedUrl }
-    }
     const note = await processVoiceNote(
-      { llm: s.llm, reader: s.reader, repo: s.repo, transcriber: new DeepgramTranscriber(serverEnv.DEEPGRAM_API_KEY), todayIso: s.today, timeZone: s.timeZone, accountId: s.accountId },
-      { audio, audioPath: input.audio_path, transcript: input.transcript, startedFrom: input.started_from },
+      { llm: s.llm, reader: s.reader, repo: s.repo, todayIso: s.today, timeZone: s.timeZone, accountId: s.accountId },
+      { transcript: input.transcript, startedFrom: input.started_from },
     )
-    if (input.audio_path) {
-      // Retention setting: 0 = delete the recording as soon as it's transcribed.
-      if (s.retentionDays === 0 && note.transcript) {
-        await s.supabase.storage.from('voice-notes').remove([input.audio_path])
-        await s.repo.update(note.id, { audioPath: null })
-      } else {
-        await s.supabase.from('voice_notes').update({ audio_delete_after: new Date(Date.now() + s.retentionDays * 86_400_000).toISOString() }).eq('id', note.id)
-      }
-    }
     return c.json(note as unknown as Record<string, unknown>, note.status === 'failed' ? 502 : 201)
   },
 )
@@ -165,7 +158,7 @@ assistant.openapi(
     method: 'delete',
     path: '/assistant/notes/{id}',
     tags: ['Assistant'],
-    summary: 'Discard a note: nothing is saved and the recording is deleted',
+    summary: 'Discard a note: nothing from it is saved',
     request: { params: z.object({ id: z.string().uuid() }) },
     responses: { 200: ok() },
   }),
@@ -173,8 +166,7 @@ assistant.openapi(
     const s = await scope(c)
     const note = await s.repo.get(c.req.valid('param').id)
     if (!note) throw new HTTPException(404, { message: 'Not found' })
-    if (note.audioPath) await s.supabase.storage.from('voice-notes').remove([note.audioPath])
-    await s.repo.update(note.id, { status: 'discarded', audioPath: null })
+    await s.repo.update(note.id, { status: 'discarded' })
     return c.json({ ok: true }, 200)
   },
 )
@@ -192,7 +184,7 @@ assistant.openapi(
   async (c) => {
     const s = await scope(c)
     try {
-      const b = await generateBriefing(s.reader, c.req.valid('param'), { todayIso: s.today, llm: s.llm, accountId: s.accountId })
+      const b = await generateBriefing(s.reader, c.req.valid('param'), { todayIso: s.today, llm: s.llm ?? undefined, accountId: s.accountId })
       return c.json(b as unknown as Record<string, unknown>, 200)
     } catch (err) {
       if (err instanceof SubjectNotFoundError) throw new HTTPException(404, { message: 'Not found' })

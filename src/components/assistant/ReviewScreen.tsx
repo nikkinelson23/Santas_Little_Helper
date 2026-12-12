@@ -96,6 +96,7 @@ export function ReviewScreen(props: { note: VoiceNoteRecord; onDone: (result: Vo
         <button type="button" className={s.link} onClick={() => setShowTranscript((v) => !v)}>{showTranscript ? "Hide" : "Show"} what you said</button>
         {showTranscript && <blockquote className={s.transcript}>{review.transcript}</blockquote>}
         <p className={s.legend}><span className={s.badgeFact}>From your note</span> <span className={s.badgeIdea}>Suggestion</span> Nothing is saved until you tap Save.</p>
+        {review.organizedBy === "rules" && <p className={s.meta}>Organized with simple matching. If I missed something, add it from the profile.</p>}
       </header>
 
       {review.entities.length > 0 && (

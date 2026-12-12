@@ -113,10 +113,6 @@ begin
     insert into public.voice_notes (account_id, transcript) values (b, 'x');
     raise exception 'A wrote a voice note into B account';
   exception when insufficient_privilege or check_violation then null; end;
-  begin
-    insert into public.voice_notes (transcript, audio_path) values ('x', b::text || '/voice/x.webm');
-    raise exception 'A pointed a voice note at B storage';
-  exception when check_violation then null; end;
 end $$;
 
 -- ---- act as user B --------------------------------------------------------

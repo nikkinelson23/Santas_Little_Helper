@@ -17,17 +17,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export async function uploadRecording(blob: Blob): Promise<string> {
-  const contentType = blob.type.split(";")[0] || "audio/webm";
-  const target = await call<{ path: string; signed_url: string }>("/files/upload-url", { method: "POST", body: JSON.stringify({ bucket: "voice-notes", content_type: contentType, folder: "notes" }) });
-  const put = await fetch(target.signed_url, { method: "PUT", headers: { "Content-Type": contentType, "x-upsert": "false" }, body: blob });
-  if (!put.ok) throw new Error("Upload failed. Your recording is still on this device; try again.");
-  return target.path;
-}
-
 export const assistantApi = {
-  createFromAudio: (audioPath: string, startedFrom?: { type: "person" | "organization"; id: string }) =>
-    call<VoiceNoteRecord>("/assistant/notes", { method: "POST", body: JSON.stringify({ audio_path: audioPath, started_from: startedFrom }) }),
+  status: () => call<{ ai: boolean; dictation: "browser" }>("/assistant/status"),
   createFromText: (transcript: string, startedFrom?: { type: "person" | "organization"; id: string }) =>
     call<VoiceNoteRecord>("/assistant/notes", { method: "POST", body: JSON.stringify({ transcript, started_from: startedFrom }) }),
   refreshReview: (id: string, entityChoices: Record<string, string | null>) =>

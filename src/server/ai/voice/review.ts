@@ -91,6 +91,8 @@ export interface ReviewItem {
 }
 
 export interface ReviewPayload {
+  /** "ai" = organized by Claude; "rules" = the free organizer. */
+  organizedBy?: "ai" | "rules";
   transcript: string;
   summary: string;
   visitDate: string;

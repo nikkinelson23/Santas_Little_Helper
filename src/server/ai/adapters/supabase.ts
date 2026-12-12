@@ -144,17 +144,16 @@ export class SupabaseWriter implements RelationshipWriter {
 }
 
 const toRecord = (r: Row): VoiceNoteRecord => ({
-  id: r.id, status: r.status, audioPath: r.audio_path, transcript: r.transcript, extraction: r.extraction, review: r.review, result: r.result, error: r.error,
-  startedFrom: r.started_from_person_id ? { type: "person", id: r.started_from_person_id } : r.started_from_organization_id ? { type: "organization", id: r.started_from_organization_id } : null,
+  id: r.id, status: r.status, transcript: r.transcript, extraction: r.extraction, review: r.review, result: r.result, error: r.error,
+  startedFrom: r.started_from_type ? { type: r.started_from_type, id: r.started_from_id } : null,
 });
 
 export class SupabaseVoiceNoteRepo implements VoiceNoteRepo {
   constructor(private readonly db: SupabaseClient) {}
-  async create(input: { audioPath: string | null; startedFrom: VoiceNoteRecord["startedFrom"]; transcript?: string }) {
+  async create(input: { startedFrom: VoiceNoteRecord["startedFrom"]; transcript: string }) {
     const { data, error } = await this.db.from("voice_notes").insert({
-      audio_path: input.audioPath, transcript: input.transcript ?? null, status: input.transcript ? "extracting" : "transcribing",
-      started_from_person_id: input.startedFrom?.type === "person" ? input.startedFrom.id : null,
-      started_from_organization_id: input.startedFrom?.type === "organization" ? input.startedFrom.id : null,
+      transcript: input.transcript, status: "extracting",
+      started_from_type: input.startedFrom?.type ?? null, started_from_id: input.startedFrom?.id ?? null,
     }).select("*").single();
     if (error || !data) throw new Error(error?.message ?? "insert failed");
     return toRecord(data);
@@ -166,7 +165,6 @@ export class SupabaseVoiceNoteRepo implements VoiceNoteRepo {
   async update(id: string, patch: Partial<Omit<VoiceNoteRecord, "id">>) {
     const row: Row = {};
     if ("status" in patch) row.status = patch.status;
-    if ("audioPath" in patch) row.audio_path = patch.audioPath;
     if ("transcript" in patch) row.transcript = patch.transcript;
     if ("extraction" in patch) row.extraction = patch.extraction;
     if ("review" in patch) row.review = patch.review;
