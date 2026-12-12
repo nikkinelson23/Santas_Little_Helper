@@ -3,6 +3,7 @@ import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import { account } from './routes/account'
 import { apiKeys } from './routes/api-keys'
+import { assistant } from './routes/assistant'
 import { cron } from './routes/cron'
 import { files } from './routes/files'
 
@@ -17,7 +18,7 @@ app.route('/', files)
 app.route('/', apiKeys)
 app.route('/', cron)
 // app.route('/', contacts)   // contact & office profiles thread
-// app.route('/', assistant)  // voice notes & briefings thread
+app.route('/', assistant)
 
 app.doc31('/openapi.json', {
   openapi: '3.1.0',

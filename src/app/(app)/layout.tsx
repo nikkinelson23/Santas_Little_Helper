@@ -11,6 +11,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {children}
       <nav className="tabbar" aria-label="Main">
         <Link href="/today">Today</Link>
+        <Link href="/notebook">Notebook</Link>
+        <Link href="/ask">Ask</Link>
         <Link href="/settings">Settings</Link>
       </nav>
     </>

@@ -105,6 +105,18 @@ begin
   exception when insufficient_privilege then null; end;
 
   -- ===== feature threads: add checks for your tables below this line =====
+
+  -- voice_notes (Santa's Notebook): private to the author, never cross-account.
+  insert into public.voice_notes (transcript, status) values ('Stopped by Brightwater Dental.', 'review_ready');
+  select count(*) into n from public.voice_notes; if n <> 1 then raise exception 'A sees % voice notes', n; end if;
+  begin
+    insert into public.voice_notes (account_id, transcript) values (b, 'x');
+    raise exception 'A wrote a voice note into B account';
+  exception when insufficient_privilege or check_violation then null; end;
+  begin
+    insert into public.voice_notes (transcript, audio_path) values ('x', b::text || '/voice/x.webm');
+    raise exception 'A pointed a voice note at B storage';
+  exception when check_violation then null; end;
 end $$;
 
 -- ---- act as user B --------------------------------------------------------
@@ -118,6 +130,9 @@ begin
   select count(*) into n from storage.objects;                    if n <> 0 then raise exception 'B sees A files'; end if;
   select count(*) into n from public.api_keys;                    if n <> 0 then raise exception 'B sees A api keys'; end if;
   select count(*) into n from public.audit_events where account_id = a; if n <> 0 then raise exception 'B reads A audit'; end if;
+  select count(*) into n from public.voice_notes;                 if n <> 0 then raise exception 'B sees A voice notes'; end if;
+  update public.voice_notes set transcript = 'changed';
+  get diagnostics n = row_count;                                  if n <> 0 then raise exception 'B changed A voice notes'; end if;
 end $$;
 
 -- ---- anonymous ------------------------------------------------------------
