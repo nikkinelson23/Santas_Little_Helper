@@ -32,9 +32,9 @@ The Merry Little Ledger™ · *Making a list. Making someone's day.* · A Simply
 
 ## Git checkpoints and rollback
 
-- `pre-beta-checkpoint` (tag): `main` before the release merge. Restore code with `git checkout pre-beta-checkpoint`, or in Vercel: Deployments → pick an older deployment → **Promote to Production** (instant, no rebuild).
-- `v1.0.0-beta.1` (tag): the release candidate on the release branch.
-- Database: migrations only add tables/columns. To return data to an earlier point, restore the nightly backup into a fresh Supabase project with `scripts/restore.sh` (see BACKUP_AND_RESTORE.md), then point Vercel's env vars at it.
+- **Pre-beta checkpoint:** `main` at commit `bd2294a` (before the release merge). Restore code with `git checkout bd2294a`, or in Vercel: Deployments → pick an older deployment → **Promote to Production** (instant, no rebuild).
+- **Release candidate:** the head of branch `claude/project-thread-lym4f9`. After merging, create the tag in GitHub: Releases → **Draft a new release** → tag `v1.0.0-beta.1` on `main` → mark as pre-release. (Tags couldn't be pushed from the build environment.)
+- **Database:** migrations only add tables and columns. To return data to an earlier point, restore the nightly backup into a fresh Supabase project with `scripts/restore.sh` (see BACKUP_AND_RESTORE.md), then point Vercel's env vars at it.
 
 ## Naming
 
