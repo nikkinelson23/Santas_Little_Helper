@@ -1,4 +1,4 @@
-/* Santa's Little Helper design tokens (v1). Drop into src/app/globals.css. */
+/* The Merry Little Ledger design tokens (v1). Drop into src/app/globals.css. */
 :root {
   /* Brand */
   --slh-evergreen: #234638;   /* primary: headings, nav, primary buttons, briefing cards */
@@ -24,7 +24,7 @@
   --slh-radius-card: 20px; --slh-radius-sheet: 28px; --slh-radius-button: 16px; --slh-radius-pill: 999px;
   --slh-touch: 44px; --slh-nav-height: 84px; --slh-icon-stroke: 1.7;
 }
-/* PWA manifest: name "Santa's Little Helper", short_name "Little Helper",
+/* PWA manifest: name "The Merry Little Ledger", short_name "Merry Ledger",
    theme_color #234638, background_color #F7F0E3.
    Icon: italic serif "S" in cream on evergreen, thin gold ring, small gold four-point star upper right. */
 
@@ -80,3 +80,14 @@ label.inline { display: flex; gap: 8px; align-items: center; font-weight: 400; }
 label.inline input { width: auto; min-height: 0; }
 details { margin: 12px 0; }
 details summary { cursor: pointer; color: var(--slh-moss); min-height: 44px; display: flex; align-items: center; }
+
+/* ---- The Merry Little Ledger: nav, tagline, maker's mark ----------------- */
+nav.tabbar { align-items: flex-end; z-index: 10; }
+nav.tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; font-size: 13px; color: var(--slh-nav-inactive); min-width: 56px; }
+nav.tabbar a.active { color: var(--slh-evergreen); font-weight: 600; }
+nav.tabbar a.raised { color: var(--slh-cranberry); }
+nav.tabbar .raised-dot { display: grid; place-items: center; width: 48px; height: 48px; margin-top: -24px; border-radius: 50%; background: var(--slh-cranberry); color: var(--slh-cream); font-size: 20px; box-shadow: 0 0 0 3px var(--slh-paper), 0 0 0 4px var(--slh-gold); }
+.tagline { font-family: var(--slh-font-display); font-style: italic; font-size: 20px; color: var(--slh-cranberry); margin-top: -8px; }
+.makers-mark { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; letter-spacing: 0.04em; color: var(--slh-moss); margin: 24px 0 8px; }
+textarea { font: inherit; }
+a { color: var(--slh-evergreen); }

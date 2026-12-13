@@ -1,6 +1,6 @@
 # The Nice List: contact and office profiles
 
-Individual and office profiles for Santa's Little Helper: favorite things, preferences, important dates, conversation and visit history, categories, tags and custom fields. Only a name is required; profiles grow as relationships do. The table-by-table contract is in [nice-list-schema.md](nice-list-schema.md).
+Individual and office profiles for The Merry Little Ledger: favorite things, preferences, important dates, conversation and visit history, categories, tags and custom fields. Only a name is required; profiles grow as relationships do. The table-by-table contract is in [nice-list-schema.md](nice-list-schema.md).
 
 ## Files
 

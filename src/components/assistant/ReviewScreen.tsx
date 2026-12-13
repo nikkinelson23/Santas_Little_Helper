@@ -12,11 +12,11 @@ type Item = ReviewPayload["items"][number];
 type Resolution = "add" | "replace" | "keep_existing";
 interface ItemState { accept: boolean; resolution?: Resolution; edits?: Record<string, string | number> }
 
-const SECTION_ORDER = ["Favorite Things", "Important Dates", "Santa's Notebook", "Making Spirits Bright", "Checking It Twice"] as const;
+const SECTION_ORDER = ["Favorite Things", "Important Dates", "The Little Ledger", "Making Spirits Bright", "Checking It Twice"] as const;
 const SECTION_HINT: Record<string, string> = {
   "Favorite Things": "Preferences and favorites",
   "Important Dates": "Birthdays and occasions",
-  "Santa's Notebook": "The visit and what you talked about",
+  "The Little Ledger": "The visit and what you talked about",
   "Making Spirits Bright": "Appreciation and thoughtful gestures",
   "Checking It Twice": "Follow-ups and promises",
 };
@@ -90,7 +90,7 @@ export function ReviewScreen(props: { note: VoiceNoteRecord; onDone: (result: Vo
   return (
     <div className={s.review}>
       <header className={s.reviewHeader}>
-        <p className={s.eyebrow}>Santa&apos;s Notebook · Review</p>
+        <p className={s.eyebrow}>The Little Ledger · Review</p>
         <h2 className={s.title}>Here&apos;s what I heard</h2>
         <p className={s.summary}>{review.summary}</p>
         <button type="button" className={s.link} onClick={() => setShowTranscript((v) => !v)}>{showTranscript ? "Hide" : "Show"} what you said</button>

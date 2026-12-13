@@ -10,7 +10,7 @@ Everything required is **free** (no credit card). See [COSTS.md](COSTS.md).
 
 | # | Account / resource | Plan | Status |
 |---|---|---|---|
-| 1 | GitHub private repo `nikkinelson23/Santas_Little_Helper` | Free | ✅ done |
+| 1 | GitHub private repo `nikkinelson23/santas_little_helper` | Free | ✅ done |
 | 2 | Supabase project | Free | to do |
 | 3 | Vercel project | Hobby (free) | to do |
 | 4 | Nightly backup secrets in GitHub | Free | to do |
@@ -21,10 +21,10 @@ Everything required is **free** (no credit card). See [COSTS.md](COSTS.md).
 ## 1. Supabase 🔑 ⏱ 10 min
 
 1. Sign in at supabase.com with your personal GitHub or email. Create an **organization** with your name (not an employer's).
-2. **New project**: name `santas-little-helper`, generate a strong database password and save it in your password manager, region closest to you (e.g. *West US (Oregon)* or *East US*).
+2. **New project**: name `merry-little-ledger`, generate a strong database password and save it in your password manager, region closest to you (e.g. *West US (Oregon)* or *East US*).
 3. **Authentication → Sign In / Providers → Email**: enabled. Leave *Confirm email* on. Leave phone off.
-4. **Authentication → Email Templates → Magic Link**: replace the body with the contents of [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) and set the subject to `Your Santa's Little Helper sign-in code`. This makes the email show a 6-digit code, which is what lets you sign in inside the installed iPhone app.
-5. **Authentication → URL Configuration**: Site URL = your Vercel URL (step 3, e.g. `https://santas-little-helper.vercel.app`). Add redirect URL `https://<your-vercel-url>/auth/confirm` and `http://localhost:3000/auth/confirm`.
+4. **Authentication → Email Templates → Magic Link**: replace the body with the contents of [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) and set the subject to `Your Merry Little Ledger sign-in code`. This makes the email show a 6-digit code, which is what lets you sign in inside the installed iPhone app.
+5. **Authentication → URL Configuration**: Site URL = your Vercel URL (step 3, e.g. `https://merry-little-ledger.vercel.app`). Add redirect URL `https://<your-vercel-url>/auth/confirm` and `http://localhost:3000/auth/confirm`.
 6. **Authentication → Multi-Factor**: enable TOTP (authenticator app) for later.
    Free plan note: there are no automatic backups and the project pauses after 7 idle days. The nightly GitHub backup (step 4) and the app's daily cron cover both.
 7. **Project Settings → API Keys**: copy the **Publishable key** (`sb_publishable_…`) and create/copy a **Secret key** (`sb_secret_…`). Copy the **Project URL** from Project Settings → Data API.
@@ -44,7 +44,7 @@ The app runs fully without AI. Voice notes use your phone's built-in dictation, 
 ## 3. Vercel 🔑 ⏱ 10 min
 
 1. Sign in at vercel.com with your **personal** GitHub. Use your personal Hobby team.
-2. **Add New → Project → Import** `Santas_Little_Helper`. Framework is detected as Next.js. Leave build settings as they are.
+2. **Add New → Project → Import** `santas_little_helper`. Framework is detected as Next.js. Leave build settings as they are.
 3. Before the first deploy, open **Environment Variables** and add (📋):
 
 | Name | Value | Environments |
@@ -54,8 +54,10 @@ The app runs fully without AI. Voice notes use your phone's built-in dictation, 
 | `NEXT_PUBLIC_SITE_URL` | `https://<your-vercel-url>` | Production |
 | `SUPABASE_SECRET_KEY` | `sb_secret_…` — mark **Sensitive** | Production only |
 | `CRON_SECRET` | output of `openssl rand -hex 32` — **Sensitive** | Production only |
+| `SHARE_TOKEN_KEY` | output of `openssl rand -base64 32` — **Sensitive** (questionnaire links stop working if this changes) | Production only |
+| `IP_HASH_SECRET` | output of `openssl rand -hex 32` — **Sensitive** | Production only |
 
-   Feature threads may add a few more server secrets (for example the share-form token keys); each is listed in `.env.example` with how to generate it.
+   Leave `ANTHROPIC_API_KEY`, `DEEPGRAM_API_KEY`, `TURNSTILE_*` and `RESEND_API_KEY` empty to stay at $0. Everything works without them (typed notes, browser dictation, rule-based organizing).
 
    Secrets only on *Production* means preview deployments (pull requests) can't touch real data or spend AI credit.
 4. **Deploy**. Then copy the production URL back into Supabase step 1.5.
@@ -78,7 +80,7 @@ Sign-in emails come from Supabase's built-in sender, which is free but allows on
 ## 6. Verify the deployment
 
 - `https://<url>/api/v1/health` returns `{"ok":true}`.
-- Sign in, open Settings, press **Download my data**: a ZIP downloads.
+- Sign in, open More → The Workshop, press **Download my data**: a ZIP downloads.
 - Sign in from a second email in a private window: neither account can see the other's data (CI also tests this on every PR).
 
 ## Local development

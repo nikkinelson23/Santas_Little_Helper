@@ -17,3 +17,11 @@ export async function dismissReminder(id: string) {
   await svc.dismiss(accountId, id)
   revalidatePath('/today')
 }
+export async function addReminder(formData: FormData) {
+  const title = String(formData.get('title') ?? '').trim()
+  const dueOn = String(formData.get('dueOn') ?? '')
+  if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(dueOn)) return
+  const { svc, accountId } = await pageContext()
+  await svc.createReminder(accountId, { kind: 'custom', title: title.slice(0, 200), dueOn })
+  revalidatePath('/today')
+}

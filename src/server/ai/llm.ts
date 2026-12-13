@@ -1,5 +1,5 @@
 /**
- * Shared LLM layer for Santa's Little Helper.
+ * Shared LLM layer for The Merry Little Ledger.
  *
  * Every AI feature (voice-note extraction, pre-visit briefings, search,
  * gesture ideas, daily briefings) talks to Claude only through `LlmClient`.

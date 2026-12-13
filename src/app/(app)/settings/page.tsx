@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { AccountActions } from './AccountActions'
+import { MakersMark } from '@/components/brand/MakersMark'
+
+export const metadata = { title: 'The Workshop' }
 
 export default async function SettingsPage() {
   const supabase = await createClient()
@@ -7,7 +10,8 @@ export default async function SettingsPage() {
   const { data: claims } = await supabase.auth.getClaims()
   return (
     <main>
-      <h1>Settings</h1>
+      <h1>The Workshop</h1>
+      <p className="muted" style={{ marginTop: -8 }}>Account, privacy and your data.</p>
       <div className="card">
         <p><strong>{profile?.display_name ?? 'You'}</strong></p>
         <p className="muted">{String(claims?.claims?.email ?? '')}</p>
@@ -20,6 +24,7 @@ export default async function SettingsPage() {
         <p><strong>Android:</strong> open in Chrome, tap the menu, then Install app.</p>
       </div>
       <AccountActions />
+      <MakersMark />
     </main>
   )
 }

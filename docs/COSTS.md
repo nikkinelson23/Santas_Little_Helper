@@ -1,6 +1,6 @@
 # Operating costs: $0 setup
 
-Santa's Little Helper is set up to run for **$0 a month** on free plans. Prices and limits checked 2026-12-12; vendors change them, so re-check once a year.
+The Merry Little Ledger is set up to run for **$0 a month** on free plans. Prices and limits checked 2026-12-12; vendors change them, so re-check once a year.
 
 | Service | Plan | Cost | Free-plan limits that matter |
 |---|---|---|---|

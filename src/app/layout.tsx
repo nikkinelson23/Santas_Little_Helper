@@ -7,10 +7,10 @@ const display = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600'],
 const ui = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-dm-sans', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: "Santa's Little Helper",
+  title: "The Merry Little Ledger",
   description: "Making a list. Making someone's day.",
-  applicationName: "Santa's Little Helper",
-  appleWebApp: { capable: true, title: 'Little Helper', statusBarStyle: 'default' },
+  applicationName: "The Merry Little Ledger",
+  appleWebApp: { capable: true, title: 'Merry Ledger', statusBarStyle: 'default' },
   icons: { icon: '/icons/favicon-48.png', apple: '/icons/apple-touch-icon.png' },
   formatDetection: { telephone: false },
   robots: { index: false, follow: false },

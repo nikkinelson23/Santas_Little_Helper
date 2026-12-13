@@ -1,7 +1,7 @@
 .eyebrow { font-size: var(--slh-size-eyebrow); letter-spacing: .12em; text-transform: uppercase; color: var(--slh-moss); margin: 0 0 4px; }
 .title { font-family: var(--slh-font-display); font-weight: 600; font-size: var(--slh-size-title); color: var(--slh-evergreen); margin: 8px 0 12px; }
 .briefing { background: var(--slh-evergreen); color: var(--slh-cream); border-radius: var(--slh-radius-card); padding: 16px; margin-bottom: 16px; }
-.briefing h2 { font-family: var(--slh-font-display); font-size: var(--slh-size-section); margin: 0 0 8px; font-weight: 500; }
+.briefing h2 { font-family: var(--slh-font-display); font-size: var(--slh-size-section); margin: 0 0 8px; font-weight: 500; color: var(--slh-cream); }
 .briefing ul { margin: 0; padding-left: 18px; }
 .briefing li { margin: 4px 0; }
 .note { font-size: 12px; opacity: .8; margin-top: 8px; }

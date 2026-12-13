@@ -1,6 +1,6 @@
 # The Nice List: database contract
 
-Contact and office profiles for Santa's Little Helper. Supabase Postgres, all tables in `public`, helpers in `app`.
+Contact and office profiles for The Merry Little Ledger. Supabase Postgres, all tables in `public`, helpers in `app`.
 Built on the infrastructure core migration (`public.accounts`, `public.account_members`, `app.current_account_id()`, `app.is_account_member()`, `app.set_updated_at()`).
 
 Migrations: `supabase/migrations/20261213000100` to `...000600_nice_list_*.sql`.

@@ -11,8 +11,8 @@ import { PREFERENCE_CATEGORIES, personName, type RelationshipReader } from "../d
 export const ITEM_TYPES = [
   "preference",       // Favorite Things
   "important_date",   // birthdays, anniversaries, one-off events
-  "visit",            // Santa's Notebook: the visit itself
-  "conversation_note",// Santa's Notebook: what was discussed
+  "visit",            // The Little Ledger: the visit itself
+  "conversation_note",// The Little Ledger: what was discussed
   "appreciation",     // Making Spirits Bright: something the user gave or did
   "follow_up",        // Checking It Twice: a promise or next step
   "gesture_idea",     // Little Surprises: a suggestion, never a fact

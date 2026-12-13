@@ -1,10 +1,12 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import type { BudgetStatus, ExpenseReport, Gesture, GiftIdea, RepeatMatch } from '@/lib/appreciation/types'
+import type { Occasion } from '../_appreciation/occasions'
+import Link from 'next/link'
 import { RecipientPicker } from '../_appreciation/RecipientPicker'
 import { api, KIND_ICONS, money, parseMoney, recipientKey, type Who } from '../_appreciation/shared'
 
-export function SurprisesClient({ people, today }: { people: Who[]; today: string }) {
+export function SurprisesClient({ people, today, occasions = [] }: { people: Who[]; today: string; occasions?: Occasion[] }) {
   const names = new Map(people.map((p) => [p.id, p.name]))
   const [tab, setTab] = useState<'ideas' | 'history'>('ideas')
   const [filter, setFilter] = useState<Who[]>([])
@@ -77,6 +79,19 @@ export function SurprisesClient({ people, today }: { people: Who[]; today: strin
     <main>
       <h1>Little Surprises</h1>
       <p className="muted">Gift ideas, and the ways you’ve shown you care.</p>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Upcoming occasions</h2>
+        {occasions.length === 0 && <p className="muted">No birthdays or anniversaries in the next 60 days. Add dates on a Nice List profile.</p>}
+        <ul className="list">
+          {occasions.slice(0, 12).map((o) => (
+            <li key={o.id}>
+              <Link href={o.href}><strong>{o.who}</strong></Link> · {o.label}
+              <span className="small muted"> · {o.daysAway === 0 ? 'today' : o.daysAway === 1 ? 'tomorrow' : `in ${o.daysAway} days`}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <RecipientPicker all={people} value={filter} onChange={setFilter} multiple={false} label="Show for" />
 

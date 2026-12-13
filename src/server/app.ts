@@ -32,7 +32,7 @@ app.route('/', appreciation)
 app.doc31('/openapi.json', {
   openapi: '3.1.0',
   info: {
-    title: "Santa's Little Helper API",
+    title: "The Merry Little Ledger API",
     version: '1.0.0',
     description:
       'Authenticate with the Supabase session cookie (web) or `Authorization: Bearer <Supabase access token>`. Every request is scoped to the caller\'s account by row-level security.',

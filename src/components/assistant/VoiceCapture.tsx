@@ -1,6 +1,6 @@
 "use client";
 /**
- * Santa's Notebook capture. Tap the mic and talk, or type. Dictation uses the
+ * The Little Ledger capture. Tap the mic and talk, or type. Dictation uses the
  * browser's built-in speech recognition (free; no audio is uploaded to us).
  * The words land in the box so you can fix anything before organizing.
  */

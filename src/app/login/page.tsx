@@ -1,4 +1,5 @@
 'use client'
+import { MakersMark } from '@/components/brand/MakersMark'
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -40,7 +41,8 @@ function LoginForm() {
 
   return (
     <main>
-      <h1>Sign in</h1>
+      <h1>The Merry Little Ledger</h1>
+      <p className="tagline">Making a list. Making someone&apos;s day.</p>
       {step === 'email' ? (
         <form className="card" onSubmit={sendCode}>
           <label htmlFor="email">Email</label>
@@ -57,6 +59,7 @@ function LoginForm() {
         </form>
       )}
       {error && <p className="error" role="alert">{error}</p>}
+      <MakersMark />
     </main>
   )
 }

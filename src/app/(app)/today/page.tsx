@@ -3,7 +3,8 @@ import { pageContext } from '@/features/checking-it-twice/page-context'
 import { formatFriendly } from '@/features/checking-it-twice/domain/dates'
 import type { ViewItem, ViewName } from '@/features/checking-it-twice/domain/views'
 import css from '@/features/checking-it-twice/ui.module.css'
-import { completeReminder, dismissReminder, snoozeReminder } from './actions'
+import { addDays } from '@/features/checking-it-twice/domain/dates'
+import { addReminder, completeReminder, dismissReminder, snoozeReminder } from './actions'
 
 const TABS: { key: ViewName; label: string; empty: string }[] = [
   { key: 'today', label: 'Today', empty: 'Nothing on the list today. Enjoy the quiet.' },
@@ -31,7 +32,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   return (
     <main>
       <p className={css.eyebrow}>{formatFriendly(views.date)}</p>
-      <h1 className={css.title}>Checking it twice</h1>
+      <h1 className={css.title}>Checking It Twice</h1>
 
       {briefing && briefing.mode !== 'empty' && (
         <section className={css.briefing} aria-label="Daily briefing">
@@ -70,6 +71,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
         </article>
       ))}
+
+      <form action={addReminder} className="card" aria-label="Add a reminder">
+        <label htmlFor="r-title" style={{ marginTop: 0 }}>Add a reminder or follow-up</label>
+        <div className="row">
+          <input id="r-title" name="title" placeholder="Send Priya a thank-you card" required maxLength={200} style={{ flex: '2 1 200px' }} />
+          <input name="dueOn" type="date" aria-label="Due date" defaultValue={addDays(views.date, 1)} min={views.date} required />
+          <button type="submit" className="small">Add</button>
+        </div>
+      </form>
 
       <p className="muted" style={{ textAlign: 'center' }}>
         <Link href="/visits">Plan office visits</Link>

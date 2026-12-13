@@ -3,7 +3,7 @@
 ## Product principles (from the owner)
 
 - A simple, standalone little black book for thoughtful people. **Remember the little things that mean the big things.**
-- Sections: **The Nice List** (people and office profiles, favorite things, preferences, important dates), **Santa's Notebook** (typed or dictated notes; AI suggests updates, the user approves), **Little Surprises** (gift ideas, appreciation history), **Checking It Twice** (gentle reminders, follow-ups, pre-visit briefings), **Making Spirits Bright** (thoughtful gestures), and **favorite-things questionnaires** via secure links and QR codes (no app needed for recipients).
+- Sections: **The Nice List** (people and office profiles, favorite things, preferences, important dates), **The Little Ledger** (typed or dictated notes; AI suggests updates, the user approves), **Little Surprises** (gift ideas, appreciation history), **Checking It Twice** (gentle reminders, follow-ups, pre-visit briefings), **Making Spirits Bright** (thoughtful gestures), and **favorite-things questionnaires** via secure links and QR codes (no app needed for recipients).
 - Mobile first, minimal typing, privacy first, genuine human connection.
 - **Never build:** a Naughty List, Coal Vault, sales pipelines, deal stages, relationship scoring, or complicated reporting.
 - Works fully on its own. CRM integration is optional and lives behind the public API and `external_links`.

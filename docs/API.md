@@ -1,6 +1,6 @@
 # API and optional CRM integration
 
-Santa's Little Helper works completely on its own. Integrations are optional add-ons that talk to its documented REST API; nothing in the core depends on any CRM.
+The Merry Little Ledger works completely on its own. Integrations are optional add-ons that talk to its documented REST API; nothing in the core depends on any CRM.
 
 ## REST API
 

@@ -12,7 +12,7 @@ import { search } from '../ai/search'
 import { ApplyError } from '../ai/voice/apply'
 import { processVoiceNote, refreshReview, saveVoiceNote } from '../ai/voice/pipeline'
 
-// Santa's Notebook (typed or dictated notes), pre-visit briefings and natural-language search.
+// The Little Ledger (typed or dictated notes), pre-visit briefings and natural-language search.
 // Works with no paid services: dictation runs in the browser, and without ANTHROPIC_API_KEY
 // (or with AI turned off in Settings) a free rule-based organizer, briefing and search are used.
 // Either way the assistant only proposes; profiles change only when the user saves accepted items.

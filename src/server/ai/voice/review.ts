@@ -15,15 +15,15 @@ import type { ExtractedItem, Extraction } from "./extract";
 export type Section =
   | "Favorite Things"
   | "Important Dates"
-  | "Santa's Notebook"
+  | "The Little Ledger"
   | "Making Spirits Bright"
   | "Checking It Twice";
 
 const SECTION: Record<ExtractedItem["type"], Section> = {
   preference: "Favorite Things",
   important_date: "Important Dates",
-  visit: "Santa's Notebook",
-  conversation_note: "Santa's Notebook",
+  visit: "The Little Ledger",
+  conversation_note: "The Little Ledger",
   appreciation: "Making Spirits Bright",
   gesture_idea: "Making Spirits Bright",
   follow_up: "Checking It Twice",

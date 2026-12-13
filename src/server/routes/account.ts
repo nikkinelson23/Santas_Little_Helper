@@ -77,7 +77,7 @@ account.openapi(
 
     const { data: signed, error: signErr } = await supabase.storage
       .from(EXPORT_BUCKET)
-      .createSignedUrl(path, 3600, { download: `santas-little-helper-export-${stamp}.zip` })
+      .createSignedUrl(path, 3600, { download: `merry-little-ledger-export-${stamp}.zip` })
     if (signErr || !signed) throw new HTTPException(500, { message: 'Could not sign export link' })
 
     await supabase.rpc('audit_event', { action: 'account.exported', entity: 'account', entity_id: accountId })

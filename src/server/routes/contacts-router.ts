@@ -5,6 +5,7 @@
 // Every query runs through the signed-in user's Supabase client
 // (c.var.supabase), so Postgres row-level security decides what they can see
 // or change. Never use the admin client here.
+import { HTTPException } from "hono/http-exception";
 import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import type { SupabaseClient, PostgrestError } from "@supabase/supabase-js";
@@ -171,6 +172,8 @@ export function buildContactsRouter(auth: MiddlewareHandler<any>) {
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message, details: err.details }, err.status);
+    // Auth middleware (requireUser) throws Hono HTTPExceptions: keep their 401/403 instead of a 500.
+    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
     console.error("contacts route error", err);
     return c.json({ error: "Something went wrong" }, 500);
   });

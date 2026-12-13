@@ -49,7 +49,7 @@ export async function notifyOwner({ accountId, inviteLabel }: { accountId?: stri
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from, to, subject: 'New favorites to review',
-      text: `Someone just shared their favorite things through "${inviteLabel ?? 'your share link'}".\n\nReview it in Santa's Little Helper: ${publicEnv.siteUrl.replace(/\/$/, '')}/share`,
+      text: `Someone just shared their favorite things through "${inviteLabel ?? 'your share link'}".\n\nReview it in The Merry Little Ledger: ${publicEnv.siteUrl.replace(/\/$/, '')}/share`,
     }),
   })
 }

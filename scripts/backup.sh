@@ -36,7 +36,7 @@ if [[ -n "${SUPABASE_URL:-}" && -n "${SUPABASE_SECRET_KEY:-}" ]]; then
 fi
 
 cat > "$WORK/MANIFEST.txt" <<MANIFEST
-Santa's Little Helper backup
+The Merry Little Ledger backup
 created_utc=$STAMP
 pg_dump=$(pg_dump --version)
 restore: see docs/BACKUP_AND_RESTORE.md
