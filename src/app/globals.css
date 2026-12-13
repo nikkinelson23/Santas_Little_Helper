@@ -61,3 +61,22 @@ nav.tabbar a { color: var(--color-text); text-decoration: none; padding: 8px 16p
 .error { color: #9b1c1c; }
 .ok { color: var(--slh-evergreen); }
 :focus-visible { outline: 2px solid var(--slh-gold); outline-offset: 2px; }
+
+/* ---- Little Surprises / Making Spirits Bright ---------------------------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.chip { background: var(--slh-paper); color: var(--slh-ink); border: 1px solid var(--slh-hairline); border-radius: var(--slh-radius-pill); padding: 8px 14px; min-height: 40px; font-size: 14px; }
+.chip.on { background: var(--slh-evergreen); color: var(--slh-cream); border-color: var(--slh-evergreen); }
+.seg { display: flex; gap: 8px; margin: 12px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.row input[type='date'] { width: auto; flex: 1; min-width: 140px; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { padding: 12px 0; border-bottom: 1px solid var(--slh-divider); }
+.list li:last-child { border-bottom: 0; }
+.small { font-size: 13px; }
+button.small, input.small { padding: 6px 12px; min-height: 36px; font-size: 13px; }
+.note { background: var(--slh-parchment); color: var(--slh-gold-text); border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
+.note.warn { background: var(--slh-blush); color: var(--slh-cranberry); }
+label.inline { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+label.inline input { width: auto; min-height: 0; }
+details { margin: 12px 0; }
+details summary { cursor: pointer; color: var(--slh-moss); min-height: 44px; display: flex; align-items: center; }

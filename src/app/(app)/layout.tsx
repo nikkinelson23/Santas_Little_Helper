@@ -15,6 +15,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Link href="/visits">Visits</Link>
         <Link href="/notebook">Notebook</Link>
         <Link href="/ask">Ask</Link>
+        <Link href="/surprises">Surprises</Link>
+        <Link href="/bright">Bright</Link>
         <Link href="/settings">Settings</Link>
       </nav>
     </>

@@ -5,6 +5,7 @@ import { account } from './routes/account'
 import { apiKeys } from './routes/api-keys'
 import { assistant } from './routes/assistant'
 import { cron } from './routes/cron'
+import { appreciation } from './routes/appreciation'
 import { files } from './routes/files'
 import { contacts } from './routes/contacts'
 import { shareFormsOwner, shareFormsPublic } from './share-forms'
@@ -26,6 +27,7 @@ app.route('/', shareFormsOwner())  // favorite-things forms: owner screens (requ
 app.route('/', reminders)
 app.route('/', remindersCron)
 app.route('/', assistant)
+app.route('/', appreciation)
 
 app.doc31('/openapi.json', {
   openapi: '3.1.0',
