@@ -1,4 +1,4 @@
--- Santa's Notebook: typed or dictated notes and their review state.
+-- The Little Ledger: typed or dictated notes and their review state.
 -- Dictation happens in the browser, so only text is stored (no audio).
 -- The proposal in `review` changes nothing until the user saves the items
 -- they accept. A note is private to the person who wrote it.
