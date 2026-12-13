@@ -20,7 +20,12 @@ const schema = z.object({
   NOTIFY_FROM_EMAIL: z.string().optional(),
 })
 
-export const serverEnv = schema.parse(process.env)
+// The Supabase <-> Vercel integration may inject the legacy service-role key name
+// instead of SUPABASE_SECRET_KEY; accept either.
+export const serverEnv = schema.parse({
+  ...process.env,
+  SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || undefined,
+})
 
 export function requireServerEnv<K extends keyof typeof serverEnv>(key: K): NonNullable<(typeof serverEnv)[K]> {
   const value = serverEnv[key]
