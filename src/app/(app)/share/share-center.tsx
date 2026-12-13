@@ -25,17 +25,21 @@ export function ShareCenter({ defaultFromName }: { defaultFromName: string }) {
   const [toast, setToast] = useState("");
 
   const load = useCallback(async () => {
-    const [i, p, o] = await Promise.all([api.invites(), api.submissions("pending"), api.options()]);
-    setInvites(i.invites); setSubs(p.submissions); setPickers(o);
+    // Contacts load on their own so the picker still works if the links list fails.
+    api.options().then(setPickers).catch(() => {});
+    const [i, p] = await Promise.all([api.invites(), api.submissions("pending")]);
+    setInvites(i.invites); setSubs(p.submissions);
   }, []);
-  useEffect(() => { load().catch(() => setToast("Couldn't load your links. Pull to refresh.")); }, [load]);
+  useEffect(() => { load().catch((e: Error) => setToast(e.message && e.message !== "Internal error" ? e.message : "Couldn't load your links. Pull to refresh.")); }, [load]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 3500); return () => clearTimeout(t); }, [toast]);
 
   const orgName = (id: string | null) => pickers.organizations.find((o) => o.id === id)?.name;
 
   async function openQr(inv: Invite) {
-    const { url } = await api.link(inv.id);
-    setQr({ invite: inv, url });
+    try {
+      const { url } = await api.link(inv.id);
+      setQr({ invite: inv, url });
+    } catch (e) { setToast((e as Error).message || "Couldn't make the QR code. Try again."); }
   }
   async function toggle(inv: Invite) {
     await (inv.status === "active" ? api.deactivate(inv.id) : api.reactivate(inv.id));
@@ -121,6 +125,7 @@ function InviteBuilder({ invite, pickers, defaultFromName, onClose, onSaved }: {
     : { kind: "individual", label: "", organizationId: null, personId: null, fromName: defaultFromName, greetingName: "", showOfficeName: true,
         heading: DEFAULT_HEADING, intro: DEFAULT_INTRO, questions: QUESTIONS.filter((q) => q.defaultOn).map((q) => q.key), expiresAt: null, maxUses: null });
   const [err, setErr] = useState("");
+  const [contactQuery, setContactQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<InviteInput>) => setF((x) => ({ ...x, ...p }));
   const toggleQ = (k: QuestionKey) => set({ questions: f.questions.includes(k) ? f.questions.filter((q) => q !== k) : [...f.questions, k] });
@@ -157,13 +162,20 @@ function InviteBuilder({ invite, pickers, defaultFromName, onClose, onSaved }: {
           </select></label>
       ) : (
         <>
+          {!invite && (
+            <label className={s.field}><span>Search contacts</span>
+              <input type="search" value={contactQuery} onChange={(e) => setContactQuery(e.target.value)} placeholder="Type a name or company" /></label>
+          )}
           <label className={s.field}><span>Existing contact (optional, helps matching)</span>
             <select value={f.personId ?? ""} disabled={!!invite} onChange={(e) => {
               const p = pickers.people.find((x) => x.id === e.target.value);
               set({ personId: p?.id ?? null, label: f.label || p?.name || "", greetingName: f.greetingName || p?.name.split(" ")[0] || "" });
             }}>
               <option value="">Someone new</option>
-              {pickers.people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.organization ? ` · ${p.organization}` : ""}</option>)}
+              {pickers.people
+                .filter((p) => p.id === f.personId || !contactQuery.trim()
+                  || `${p.name} ${p.organization ?? ""}`.toLowerCase().includes(contactQuery.trim().toLowerCase()))
+                .map((p) => <option key={p.id} value={p.id}>{p.name}{p.organization ? ` · ${p.organization}` : ""}</option>)}
             </select></label>
           <label className={s.field}><span>Greeting (they will see “Hi …!”)</span>
             <input value={f.greetingName ?? ""} onChange={(e) => set({ greetingName: e.target.value })} placeholder="Marcus" /></label>

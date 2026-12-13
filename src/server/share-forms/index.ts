@@ -58,18 +58,44 @@ function deps(db: SupabaseShareFormsDb): ShareFormsDeps {
   return { db, verifyTurnstile, notifyOwner, hashIp, generateToken, hashToken, sealToken: encryptToken, unsealToken: decryptToken, shareUrl }
 }
 
+const REQUIRED = ['SUPABASE_SECRET_KEY', 'SHARE_TOKEN_KEY', 'IP_HASH_SECRET'] as const
+
+/** Names of required server settings that are missing (names only, never values). */
+export function missingShareConfig(): string[] {
+  return REQUIRED.filter((k) => !serverEnv[k])
+}
+
+/** Answer 503 with a clear message instead of a generic 500 when sharing isn't configured. */
+function requireShareConfig(app: Hono<AppEnv>, paths: string[]) {
+  for (const p of paths) app.use(p, async (c, next) => {
+    const missing = missingShareConfig()
+    if (missing.length) {
+      console.error(`Share forms disabled: missing ${missing.join(', ')}`)
+      return c.json({ error: 'Sharing isn\'t set up on the server yet (missing secure settings). Ask the app owner to finish setup.' }, 503)
+    }
+    await next()
+  })
+}
+
+const PUBLIC_PATHS = ['/public/forms', '/public/forms/*']
+const OWNER_PATHS = ['/share-invites', '/share-invites/*', '/share-submissions', '/share-submissions/*', '/share-options']
+
 /** Public: /public/forms/* (no login). */
 export function shareFormsPublic() {
-  return publicShareFormRoutes(() => {
+  const app = new Hono<AppEnv>()
+  requireShareConfig(app, PUBLIC_PATHS)
+  app.route('/', publicShareFormRoutes(() => {
     const admin = createAdminClient()
     return deps(new SupabaseShareFormsDb(admin, admin))
-  })
+  }))
+  return app
 }
 
 /** Owner: /share-invites/*, /share-submissions/*, /share-options (signed in). */
 export function shareFormsOwner() {
   const app = new Hono<AppEnv>()
-  for (const p of ['/share-invites', '/share-invites/*', '/share-submissions', '/share-submissions/*', '/share-options']) app.use(p, requireUser)
+  for (const p of OWNER_PATHS) app.use(p, requireUser)
+  requireShareConfig(app, OWNER_PATHS)
   app.route('/', ownerShareFormRoutes((c) => deps(new SupabaseShareFormsDb(createAdminClient(), (c as unknown as { var: AppEnv['Variables'] }).var.supabase))))
   return app
 }
