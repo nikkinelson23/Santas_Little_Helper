@@ -209,3 +209,6 @@ end $$;
 reset role;
 select 'RLS isolation tests passed' as result;
 rollback;
+
+-- Checking It Twice (reminders, visit plans)
+\ir checking_it_twice_rls.sql
