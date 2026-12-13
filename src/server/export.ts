@@ -37,7 +37,7 @@ export async function buildAccountExport(userClient: SupabaseClient, accountId: 
     'data.json': strToU8(JSON.stringify(json, null, 2)),
     'README.txt': strToU8(
       [
-        "Santa's Little Helper data export",
+        "The Merry Little Ledger data export",
         `Exported at: ${new Date().toISOString()}`,
         '',
         'data.json  - everything in one file (machine-readable, re-importable)',

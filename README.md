@@ -1,4 +1,4 @@
-# Santa's Little Helper
+# The Merry Little Ledger
 
 *Making a list. Making someone's day.*
 
@@ -10,6 +10,7 @@ A simple, standalone digital little black book for thoughtful people: remember t
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | Accounts to create, keys to paste, first deploy, installing on your phone |
 | [docs/SECURITY.md](docs/SECURITY.md) | How data isolation, auth, storage and secrets work |
+| [docs/BETA_LAUNCH.md](docs/BETA_LAUNCH.md) | **Start here:** private beta checklist, what is verified, rollback |
 | [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md) | Backups, restore drill, export, account deletion |
 | [docs/COSTS.md](docs/COSTS.md) | Monthly operating costs |
 | [docs/API.md](docs/API.md) | REST API and the optional CRM integration path |

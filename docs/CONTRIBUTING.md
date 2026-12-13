@@ -3,7 +3,7 @@
 ## Product principles (from the owner)
 
 - A simple, standalone little black book for thoughtful people. **Remember the little things that mean the big things.**
-- Sections: **The Nice List** (people and office profiles, favorite things, preferences, important dates), **Santa's Notebook** (typed or dictated notes; AI suggests updates, the user approves), **Little Surprises** (gift ideas, appreciation history), **Checking It Twice** (gentle reminders, follow-ups, pre-visit briefings), **Making Spirits Bright** (thoughtful gestures), and **favorite-things questionnaires** via secure links and QR codes (no app needed for recipients).
+- Sections: **The Nice List** (people and office profiles, favorite things, preferences, important dates), **The Little Ledger** (typed or dictated notes; AI suggests updates, the user approves), **Little Surprises** (gift ideas, appreciation history), **Checking It Twice** (gentle reminders, follow-ups, pre-visit briefings), **Making Spirits Bright** (thoughtful gestures), and **favorite-things questionnaires** via secure links and QR codes (no app needed for recipients).
 - Mobile first, minimal typing, privacy first, genuine human connection.
 - **Never build:** a Naughty List, Coal Vault, sales pipelines, deal stages, relationship scoring, or complicated reporting.
 - Works fully on its own. CRM integration is optional and lives behind the public API and `external_links`.
@@ -18,7 +18,8 @@ src/app/f/[token]/           public share-form pages (no login)
 src/app/api/v1/[[...route]]  mounts the Hono API (src/server/app.ts)
 src/server/routes/<feature>.ts  feature API routers
 src/server/ai/               all AI calls (server-only)
-src/lib/                     shared domain logic and Supabase clients
+src/features/<feature>/      feature domain logic and services
+src/lib/                     shared helpers and Supabase clients
 supabase/migrations/         SQL migrations (timestamped)
 supabase/tests/              RLS isolation tests
 ```
@@ -56,6 +57,8 @@ Public/anonymous writes (share forms) go through a `security definer` function o
 - Use `c.var.supabase` (runs as the user, RLS applies). `createAdminClient()` bypasses RLS: only for deletion, cron and backups, always scoped to an account id you verified first.
 
 ## Secrets and AI
+
+- **The app must work fully at $0 with no AI key.** Check `aiAvailable()` (server) or `ai_available` from `GET /api/v1/me` (client) and hide AI features when false. Voice capture falls back to browser dictation (Web Speech API) when `transcription_available` is false; typed notes always work.
 
 - Only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` may be public. Everything else is server-only and read via `src/lib/env.server.ts`.
 - AI calls only from `src/server/ai/*` (`import 'server-only'`). Call `assertAiQuota()` before and `recordAiUsage()` after each model call. The AI suggests; the user confirms before any profile changes.

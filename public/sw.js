@@ -1,4 +1,4 @@
-// Santa's Little Helper service worker.
+// The Merry Little Ledger service worker.
 // Privacy rule: never cache API responses, pages with personal data, or files
 // from Supabase. Only static build assets and the offline page are cached, so a
 // lost or shared phone does not hold relationship data in the SW cache.
@@ -47,7 +47,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {}
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Little Helper', {
+    self.registration.showNotification(data.title || 'The Merry Little Ledger', {
       body: data.body || 'You have a reminder',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',

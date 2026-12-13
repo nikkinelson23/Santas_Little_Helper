@@ -1,4 +1,4 @@
--- Santa's Little Helper: core tenancy, profiles and security helpers.
+-- The Merry Little Ledger: core tenancy, profiles and security helpers.
 --
 -- Isolation model
 --   Every piece of user data belongs to an ACCOUNT (a tenant). A user is linked

@@ -4,7 +4,7 @@
   // https://supabase.com/docs/guides/local-development/cli/config
   // A string used to distinguish different Supabase projects on the same host. Defaults to the
   // working directory name when running `supabase init`.
-  "project_id": "santas-little-helper",
+  "project_id": "merry-little-ledger",
 
   "api": {
     "enabled": true,
@@ -79,7 +79,7 @@
       "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed.sql"]
+      "sql_paths": ["./seed.sql", "./seed/nice_list_seed.sql"]
     },
 
     "network_restrictions": {
@@ -286,7 +286,7 @@
       // plus a link. Paste the same HTML into the hosted project's Magic Link template.
       "template": {
         "magic_link": {
-          "subject": "Your Santa's Little Helper sign-in code",
+          "subject": "Your Merry Little Ledger sign-in code",
           "content_path": "./supabase/templates/magic_link.html"
         }
       },

@@ -23,6 +23,9 @@ cron.get('/cron/cleanup', async (c) => {
     throw new HTTPException(401, { message: 'Unauthorized' })
   }
   const admin = createAdminClient()
+  // A small daily database query also keeps a Supabase Free project from
+  // being paused for inactivity (Free pauses after 7 idle days).
+  await admin.from('accounts').select('id', { head: true, count: 'exact' })
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000
   const { data: folders } = await admin.storage.from(EXPORT_BUCKET).list('', { limit: 1000 })
   let removed = 0

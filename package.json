@@ -1,5 +1,5 @@
 {
-  "name": "santas-little-helper",
+  "name": "merry-little-ledger",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -30,12 +30,14 @@
     "fflate": "^0.8.4",
     "hono": "^5.0.2",
     "next": "^16.5.1",
+    "qrcode-generator": "1.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@supabase/postgrest-js": "2.120.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

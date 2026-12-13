@@ -1,4 +1,4 @@
-/* Santa's Little Helper design tokens (v1). Drop into src/app/globals.css. */
+/* The Merry Little Ledger design tokens (v1). Drop into src/app/globals.css. */
 :root {
   /* Brand */
   --slh-evergreen: #234638;   /* primary: headings, nav, primary buttons, briefing cards */
@@ -24,7 +24,7 @@
   --slh-radius-card: 20px; --slh-radius-sheet: 28px; --slh-radius-button: 16px; --slh-radius-pill: 999px;
   --slh-touch: 44px; --slh-nav-height: 84px; --slh-icon-stroke: 1.7;
 }
-/* PWA manifest: name "Santa's Little Helper", short_name "Little Helper",
+/* PWA manifest: name "The Merry Little Ledger", short_name "Merry Ledger",
    theme_color #234638, background_color #F7F0E3.
    Icon: italic serif "S" in cream on evergreen, thin gold ring, small gold four-point star upper right. */
 
@@ -61,3 +61,33 @@ nav.tabbar a { color: var(--color-text); text-decoration: none; padding: 8px 16p
 .error { color: #9b1c1c; }
 .ok { color: var(--slh-evergreen); }
 :focus-visible { outline: 2px solid var(--slh-gold); outline-offset: 2px; }
+
+/* ---- Little Surprises / Making Spirits Bright ---------------------------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.chip { background: var(--slh-paper); color: var(--slh-ink); border: 1px solid var(--slh-hairline); border-radius: var(--slh-radius-pill); padding: 8px 14px; min-height: 40px; font-size: 14px; }
+.chip.on { background: var(--slh-evergreen); color: var(--slh-cream); border-color: var(--slh-evergreen); }
+.seg { display: flex; gap: 8px; margin: 12px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.row input[type='date'] { width: auto; flex: 1; min-width: 140px; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { padding: 12px 0; border-bottom: 1px solid var(--slh-divider); }
+.list li:last-child { border-bottom: 0; }
+.small { font-size: 13px; }
+button.small, input.small { padding: 6px 12px; min-height: 36px; font-size: 13px; }
+.note { background: var(--slh-parchment); color: var(--slh-gold-text); border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
+.note.warn { background: var(--slh-blush); color: var(--slh-cranberry); }
+label.inline { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+label.inline input { width: auto; min-height: 0; }
+details { margin: 12px 0; }
+details summary { cursor: pointer; color: var(--slh-moss); min-height: 44px; display: flex; align-items: center; }
+
+/* ---- The Merry Little Ledger: nav, tagline, maker's mark ----------------- */
+nav.tabbar { align-items: flex-end; z-index: 10; }
+nav.tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; font-size: 13px; color: var(--slh-nav-inactive); min-width: 56px; }
+nav.tabbar a.active { color: var(--slh-evergreen); font-weight: 600; }
+nav.tabbar a.raised { color: var(--slh-cranberry); }
+nav.tabbar .raised-dot { display: grid; place-items: center; width: 48px; height: 48px; margin-top: -24px; border-radius: 50%; background: var(--slh-cranberry); color: var(--slh-cream); font-size: 20px; box-shadow: 0 0 0 3px var(--slh-paper), 0 0 0 4px var(--slh-gold); }
+.tagline { font-family: var(--slh-font-display); font-style: italic; font-size: 20px; color: var(--slh-cranberry); margin-top: -8px; }
+.makers-mark { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; letter-spacing: 0.04em; color: var(--slh-moss); margin: 24px 0 8px; }
+textarea { font: inherit; }
+a { color: var(--slh-evergreen); }
