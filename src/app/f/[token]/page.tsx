@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env.server";
 import { hashToken, isWellFormedToken } from "@/server/share-forms/tokens";
 import { ShareForm } from "./share-form";
+import { missingShareConfig } from "@/server/share-forms";
 import styles from "./share-form.module.css";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,11 @@ export const viewport: Viewport = { themeColor: "#234638", width: "device-width"
 
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const form = isWellFormedToken(token)
+  const misconfigured = missingShareConfig().length > 0;
+  if (misconfigured) console.error(`Share form page disabled: missing ${missingShareConfig().join(", ")}`);
+  const form = misconfigured
+    ? { state: "unavailable" as const }
+    : isWellFormedToken(token)
     ? await new SupabaseShareFormsDb(createAdminClient(), createAdminClient()).publicForm(hashToken(token))
     : { state: "not_found" as const };
 
@@ -33,10 +38,12 @@ export default async function Page({ params }: { params: Promise<{ token: string
       <main className={styles.page}>
         <section className={styles.card}>
           <p className={styles.ornament} aria-hidden>✦</p>
-          <h1 className={styles.title}>{form.state === "used" ? "Thanks, this one's already been filled in" : "This link isn't active anymore"}</h1>
+          <h1 className={styles.title}>{form.state === "used" ? "Thanks, this one's already been filled in" : form.state === "unavailable" ? "This form isn't available right now" : "This link isn't active anymore"}</h1>
           <p className={styles.lead}>
             {form.state === "used"
               ? "Your answers were received. If you'd like to change something, just ask for a fresh link."
+              : form.state === "unavailable"
+              ? "Please try again a little later, or let the person who sent it know."
               : "It may have expired or been switched off. If you were expecting a form, ask the person who sent it for a new link."}
           </p>
         </section>
