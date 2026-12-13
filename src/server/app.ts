@@ -3,6 +3,7 @@ import { OpenAPIHono } from '@hono/zod-openapi'
 import { HTTPException } from 'hono/http-exception'
 import { account } from './routes/account'
 import { apiKeys } from './routes/api-keys'
+import { assistant } from './routes/assistant'
 import { cron } from './routes/cron'
 import { files } from './routes/files'
 import { contacts } from './routes/contacts'
@@ -24,7 +25,7 @@ app.route('/', shareFormsPublic()) // favorite-things forms: public submit (toke
 app.route('/', shareFormsOwner())  // favorite-things forms: owner screens (requireUser)
 app.route('/', reminders)
 app.route('/', remindersCron)
-// app.route('/', assistant)  // voice notes & briefings thread
+app.route('/', assistant)
 
 app.doc31('/openapi.json', {
   openapi: '3.1.0',
