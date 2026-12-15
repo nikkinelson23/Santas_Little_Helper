@@ -52,3 +52,5 @@ jobs:
           for f in supabase/tests/nice_list_*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: Share forms tests (links, submissions, review)
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/share_forms.sql
+      - name: Checking It Twice tests (reminders and visits isolation)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/checking_it_twice_rls.sql
