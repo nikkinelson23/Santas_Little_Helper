@@ -303,7 +303,12 @@ function Review({ id, pickers, onClose, onDone }: { id: string; pickers: Pickers
   const a = d.submission.answers;
 
   async function approve(allowDuplicate = false) {
-    setErr(""); setBusy(true);
+    setErr("");
+    if (target === "new" && ![vals.first_name, vals.last_name, vals.nickname].some((v) => String(v ?? "").trim())) {
+      setErr("Add a first or last name for the new contact.");
+      return;
+    }
+    setBusy(true);
     try {
       await api.approve(id, { action: target === "new" ? "create" : "update", personId: target === "new" ? null : target,
         organizationId: org || null, fields: modes, values: vals, allowDuplicate });
@@ -312,7 +317,8 @@ function Review({ id, pickers, onClose, onDone }: { id: string; pickers: Pickers
       const code = (e as { code?: string }).code;
       if (code === "possible_duplicate") setDupWarn(true);
       else if (code === "already_reviewed") onDone("Already reviewed");
-      else setErr("Couldn't save. Please try again.");
+      else if (code === "invalid") setErr("Add a first or last name for the new contact.");
+      else setErr(`Couldn't save: ${(e as Error).message || "please try again."}`);
     } finally { setBusy(false); }
   }
   async function discard() { await api.discard(id); onDone("Discarded"); }
@@ -358,6 +364,14 @@ function Review({ id, pickers, onClose, onDone }: { id: string; pickers: Pickers
           <option value="">No office</option>
           {pickers.organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select></label>
+
+      {target === "new" && !keys.includes("name") && (
+        <label className={s.field}><span>Name for the new contact</span>
+          <span className={s.nameRow}>
+            <input aria-label="First name" placeholder="First name" value={String(vals.first_name ?? "")} onChange={(e) => setVals({ ...vals, first_name: e.target.value })} />
+            <input aria-label="Last name" placeholder="Last name" value={String(vals.last_name ?? "")} onChange={(e) => setVals({ ...vals, last_name: e.target.value })} />
+          </span></label>
+      )}
 
       <h3 className={s.h3}>What they shared</h3>
       <ul className={s.answers}>
