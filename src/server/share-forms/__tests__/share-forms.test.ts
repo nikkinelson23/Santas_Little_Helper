@@ -249,6 +249,10 @@ describe("API", () => {
     assert.ok(v.startsWith("BEGIN:VCARD\r\nVERSION:3.0\r\n"));
     assert.ok(v.includes("FN:Test Person") && v.includes("N:Person;Test;;;") && v.includes("TEL;TYPE=CELL,VOICE:555-010-0000"));
     assert.ok(v.includes("item2.URL:https://example.test/f/x") && v.includes("item2.X-ABLabel:Test's Little Helper"));
+    // Without a typed Little Helper link, the permanent QR link is used.
+    await app.request("/contact-card", { ...json({ fullName: "Test Person", phone: "555-010-0000" }), method: "PUT" });
+    const perm = await (await app.request("/share-invites/permanent", json({}))).json();
+    assert.ok((await (await app.request(`/public/forms/${token}/contact-card`)).text()).replace(/\r\n /g, "").includes(`item2.URL:${perm.url}`));
     // Updating the card changes what the same link serves.
     await app.request("/contact-card", { ...json({ fullName: "Test Person", phone: "555-010-9999" }), method: "PUT" });
     assert.ok((await (await app.request(`/public/forms/${token}/contact-card`)).text()).includes("555-010-9999"));

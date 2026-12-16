@@ -72,6 +72,14 @@ export class SupabaseShareFormsDb implements ShareFormsDb {
     return rows[0] ? toCard({ ...rows[0], enabled: true }) : null;
   }
 
+  async permanentSealedTokenFor(tokenHash: string) {
+    const inv = must(await this.service.from("share_invites").select("account_id").eq("token_hash", tokenHash).maybeSingle()) as { account_id: string } | null;
+    if (!inv) return null;
+    const p = must(await this.service.from("share_invites").select("token_sealed")
+      .eq("account_id", inv.account_id).eq("is_permanent", true).eq("status", "active").maybeSingle()) as { token_sealed: string } | null;
+    return p?.token_sealed ?? null;
+  }
+
   async getContactCard() {
     const r = must(await this.user.from("contact_cards").select(CARD_COLS).maybeSingle()) as CardRow | null;
     return r ? toCard(r) : null;

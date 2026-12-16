@@ -12,7 +12,7 @@ const FIELDS: [keyof ContactCard, string, string, string?][] = [
   ['phone', 'Phone', '', 'tel'],
   ['email', 'Email', '', 'email'],
   ['website', 'Website', '', 'url'],
-  ['helperUrl', 'Little Helper link', 'Your permanent QR link', 'url'],
+  ['helperUrl', 'Little Helper link', 'Leave blank to use your permanent QR link', 'url'],
   ['note', 'Note on the card', ''],
 ]
 

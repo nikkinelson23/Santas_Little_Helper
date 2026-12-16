@@ -75,6 +75,11 @@ export function publicShareFormRoutes(depsOrFactory: ShareFormsDeps | ((c: Conte
     if (!isWellFormedToken(token)) return c.json({ error: "not_found" }, 404);
     const card = await deps.db.publicContactCard(deps.hashToken(token));
     if (!card) return c.json({ error: "not_found" }, 404);
+    // No Little Helper link typed in? Use the permanent QR link, or else the link they just used.
+    if (!card.helperUrl) {
+      const sealed = await deps.db.permanentSealedTokenFor(deps.hashToken(token)).catch(() => null);
+      card.helperUrl = deps.shareUrl(sealed ? deps.unsealToken(sealed) : token);
+    }
     const name = vcardFilename(card.fullName);
     c.header("Content-Type", "text/vcard; charset=utf-8");
     c.header("Content-Disposition", `attachment; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`);

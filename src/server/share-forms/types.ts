@@ -103,6 +103,8 @@ export interface ShareFormsDb {
   submit(tokenHash: string, answers: Answers, ipHash: string): Promise<{ result: SubmitResult; inviteLabel?: string; accountId?: string }>;
   /** The owner's card behind a live link, or null. */
   publicContactCard(tokenHash: string): Promise<ContactCard | null>;
+  /** Sealed token of the permanent link in the same account as this link, if there is one. */
+  permanentSealedTokenFor(tokenHash: string): Promise<string | null>;
 
   // Owner
   listInvites(): Promise<Invite[]>;

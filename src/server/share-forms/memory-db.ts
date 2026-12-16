@@ -69,6 +69,7 @@ export class MemoryShareFormsDb implements ShareFormsDb {
     const c = this.card;
     return inv && c && c.enabled && (c.fullName || c.phone || c.email) ? c : null;
   }
+  async permanentSealedTokenFor() { return this.invites.find((i) => i.isPermanent && i.status === "active")?.tokenSealed ?? null; }
   async getContactCard() { return this.card; }
   async saveContactCard(card: ContactCard) { this.card = { ...card, updatedAt: this.now().toISOString() }; return this.card; }
   async peopleByContact() { return []; }
