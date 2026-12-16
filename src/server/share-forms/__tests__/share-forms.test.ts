@@ -189,14 +189,72 @@ describe("API", () => {
     assert.equal(db.submissions.length, 0, "honeypot stores nothing");
     assert.equal((await submit(token, { favorite_password: "x" })).status, 400);
     assert.equal((await submit(token, { name: "   " })).status, 400);
-    for (let i = 0; i < 5; i++) assert.equal((await submit(token, { name: `Person ${i}` }, {}, "9.9.9.9")).status, 201);
-    assert.equal((await submit(token, { name: "Person 6" }, {}, "9.9.9.9")).status, 429);
+    for (let i = 0; i < 20; i++) assert.equal((await submit(token, { name: `Person ${i}` }, {}, "9.9.9.9")).status, 201);
+    assert.equal((await submit(token, { name: "Person 21" }, {}, "9.9.9.9")).status, 429);
     assert.equal((await submit(token, { name: "Other device" }, {}, "8.8.8.8")).status, 201);
   });
 
   test("every question key is accepted when enabled", async () => {
     const { token } = await newInvite({ questions: [...QUESTION_KEYS] });
-    const answers = Object.fromEntries(QUESTION_KEYS.map((k) => [k, k === "birthday" ? { month: 1, day: 2, year: 1990 } : `test ${k}`]));
+    const answers = Object.fromEntries(QUESTION_KEYS.map((k) => [k, k === "birthday" ? { month: 1, day: 2, year: 1990 } : k === "contact" ? { method: "text", phone: "555-123-4567" } : `test ${k}`]));
     assert.equal((await submit(token, answers)).status, 201);
+  });
+
+  test("preferred contact: validates, keeps only fields for the chosen method", async () => {
+    const { token } = await newInvite({ questions: ["name", "contact"] });
+    assert.equal((await submit(token, { contact: { method: "fax" } })).status, 400);
+    assert.equal((await submit(token, { contact: { method: "email", email: "not-an-email" } })).status, 400);
+    assert.equal((await submit(token, { name: "Cam Lee", contact: { method: "email", email: "Cam@Example.com", phone: "555 222 3333" } })).status, 201);
+    assert.deepEqual(db.submissions.at(-1)!.answers.contact, { method: "email", email: "cam@example.com" });
+    assert.equal((await submit(token, { name: "Dee Park", contact: { method: "call_text", phone: "(555) 444-1212" } }, {}, "2.2.2.2")).status, 201);
+    assert.deepEqual(db.submissions.at(-1)!.answers.contact, { method: "call_text", phone: "(555) 444-1212" });
+    assert.equal((await submit(token, { contact: {} }, {}, "3.3.3.3")).status, 400, "an empty contact answer alone is an empty submission");
+  });
+
+  test("identical resubmission from the same device is stored once", async () => {
+    const { token } = await newInvite();
+    assert.equal((await submit(token, { name: "Eve Stone", drink: "Tea" })).status, 201);
+    assert.equal((await submit(token, { name: "Eve Stone", drink: "Tea" })).status, 201);
+    assert.equal(db.submissions.length, 1);
+    assert.equal(notified, 1);
+  });
+
+  test("permanent link: one per account, never used up, can't be rotated", async () => {
+    const a = await (await app.request("/share-invites/permanent", json({ fromName: "Nikki" }))).json();
+    const b = await (await app.request("/share-invites/permanent", json({}))).json();
+    assert.equal(a.invite.id, b.invite.id);
+    assert.equal(a.url, b.url);
+    assert.equal(a.invite.isPermanent, true);
+    assert.equal(a.invite.maxUses, null);
+    assert.ok(a.invite.questions.includes("contact"));
+    const token = a.url.split("/f/")[1];
+    for (let i = 0; i < 3; i++) assert.equal((await submit(token, { name: `Guest ${i}` }, {}, `7.7.7.${i}`)).status, 201);
+    assert.equal((await app.request(`/public/forms/${token}`)).status, 200, "still open after many responses");
+    assert.equal((await app.request(`/share-invites/${a.invite.id}/rotate`, json({}))).status, 409);
+  });
+
+  test("contact card: saved by the owner, served as a vCard from the same link", async () => {
+    const { token } = await newInvite({ kind: "individual", organizationId: null, questions: ["name"] });
+    assert.equal((await app.request(`/public/forms/${token}/contact-card`)).status, 404, "no card yet");
+    const put = await app.request("/contact-card", { ...json({ fullName: "Test Person", phone: "555-010-0000", email: "test@example.test", helperUrl: "example.test/f/x" }), method: "PUT" });
+    assert.equal(put.status, 200);
+    assert.equal((await app.request("/contact-card", { ...json({ email: "bad" }), method: "PUT" })).status, 400);
+    // A one-response link that has been used still serves the card.
+    assert.equal((await submit(token, { name: "Fay Moss" })).status, 201);
+    const r = await app.request(`/public/forms/${token}/contact-card`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type") ?? "", /^text\/vcard/);
+    assert.match(r.headers.get("content-disposition") ?? "", /Test-Person\.vcf/);
+    const v = await r.text();
+    assert.ok(v.startsWith("BEGIN:VCARD\r\nVERSION:3.0\r\n"));
+    assert.ok(v.includes("FN:Test Person") && v.includes("N:Person;Test;;;") && v.includes("TEL;TYPE=CELL,VOICE:555-010-0000"));
+    assert.ok(v.includes("item2.URL:https://example.test/f/x") && v.includes("item2.X-ABLabel:Test's Little Helper"));
+    // Without a typed Little Helper link, the permanent QR link is used.
+    await app.request("/contact-card", { ...json({ fullName: "Test Person", phone: "555-010-0000" }), method: "PUT" });
+    const perm = await (await app.request("/share-invites/permanent", json({}))).json();
+    assert.ok((await (await app.request(`/public/forms/${token}/contact-card`)).text()).replace(/\r\n /g, "").includes(`item2.URL:${perm.url}`));
+    // Updating the card changes what the same link serves.
+    await app.request("/contact-card", { ...json({ fullName: "Test Person", phone: "555-010-9999" }), method: "PUT" });
+    assert.ok((await (await app.request(`/public/forms/${token}/contact-card`)).text()).includes("555-010-9999"));
   });
 });

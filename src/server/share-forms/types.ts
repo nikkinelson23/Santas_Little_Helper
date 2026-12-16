@@ -14,7 +14,7 @@ export interface PublicForm {
   questions?: QuestionKey[];
 }
 
-export type SubmitResult = "ok" | "not_found" | "inactive" | "used" | "rate_limited" | "invalid";
+export type SubmitResult = "ok" | "duplicate" | "not_found" | "inactive" | "used" | "rate_limited" | "invalid";
 
 export interface Invite {
   id: string;
@@ -34,9 +34,26 @@ export interface Invite {
   useCount: number;
   lastSubmittedAt: string | null;
   createdAt: string;
+  /** The one reusable, never-expiring link for the printed QR. */
+  isPermanent: boolean;
 }
 
-export interface NewInvite extends Omit<Invite, "id" | "status" | "useCount" | "lastSubmittedAt" | "createdAt"> {
+/** The owner's public contact card (vCard on the thank-you screen). */
+export interface ContactCard {
+  fullName: string;
+  organization: string;
+  title: string;
+  phone: string;
+  email: string;
+  website: string;
+  helperUrl: string;
+  note: string;
+  enabled: boolean;
+  updatedAt?: string | null;
+}
+
+export interface NewInvite extends Omit<Invite, "id" | "status" | "useCount" | "lastSubmittedAt" | "createdAt" | "isPermanent"> {
+  isPermanent?: boolean;
   tokenHash: string;
   tokenSealed: string;
 }
@@ -84,6 +101,10 @@ export interface ShareFormsDb {
   // Public (service role, via security-definer functions)
   publicForm(tokenHash: string): Promise<PublicForm>;
   submit(tokenHash: string, answers: Answers, ipHash: string): Promise<{ result: SubmitResult; inviteLabel?: string; accountId?: string }>;
+  /** The owner's card behind a live link, or null. */
+  publicContactCard(tokenHash: string): Promise<ContactCard | null>;
+  /** Sealed token of the permanent link in the same account as this link, if there is one. */
+  permanentSealedTokenFor(tokenHash: string): Promise<string | null>;
 
   // Owner
   listInvites(): Promise<Invite[]>;
@@ -92,6 +113,10 @@ export interface ShareFormsDb {
   createInvite(input: NewInvite): Promise<Invite>;
   updateInvite(id: string, patch: Partial<Pick<Invite, "label" | "heading" | "intro" | "questions" | "status" | "expiresAt" | "maxUses" | "greetingName" | "fromName" | "showOfficeName">>): Promise<Invite | null>;
   rotateToken(id: string, tokenHash: string, tokenSealed: string): Promise<boolean>;
+  getContactCard(): Promise<ContactCard | null>;
+  saveContactCard(card: ContactCard): Promise<ContactCard>;
+  /** People who already have this phone or email (duplicate prevention). */
+  peopleByContact(phone?: string, email?: string): Promise<string[]>;
 
   listSubmissions(status: Submission["status"] | "all"): Promise<(Submission & { inviteLabel: string })[]>;
   getSubmission(id: string): Promise<Submission | null>;

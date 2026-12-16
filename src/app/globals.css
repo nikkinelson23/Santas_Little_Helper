@@ -88,6 +88,6 @@ nav.tabbar a.active { color: var(--slh-evergreen); font-weight: 600; }
 nav.tabbar a.raised { color: var(--slh-cranberry); }
 nav.tabbar .raised-dot { display: grid; place-items: center; width: 48px; height: 48px; margin-top: -24px; border-radius: 50%; background: var(--slh-cranberry); color: var(--slh-cream); font-size: 20px; box-shadow: 0 0 0 3px var(--slh-paper), 0 0 0 4px var(--slh-gold); }
 .tagline { font-family: var(--slh-font-display); font-style: italic; font-size: 20px; color: var(--slh-cranberry); margin-top: -8px; }
-.makers-mark { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; letter-spacing: 0.04em; color: var(--slh-moss); margin: 24px 0 8px; }
+.makers-mark, .site-footer { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; letter-spacing: 0.04em; color: var(--slh-moss); opacity: 0.8; margin: 20px auto 10px; padding: 0 16px; text-align: center; }
 textarea { font: inherit; }
 a { color: var(--slh-evergreen); }

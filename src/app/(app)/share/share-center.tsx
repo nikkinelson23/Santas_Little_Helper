@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DEFAULT_HEADING, DEFAULT_INTRO, QUESTIONS, QUESTION_BY_KEY, type QuestionKey } from "@/lib/share-forms/questions";
+import { CONTACT_METHODS, CONTACT_METHOD_LABEL, DEFAULT_HEADING, DEFAULT_INTRO, QUESTIONS, QUESTION_BY_KEY, contactFieldsFor, type QuestionKey } from "@/lib/share-forms/questions";
 import { api, type Invite, type InviteInput, type Pickers, type Submission, type SubmissionDetail, type PersonSnapshot } from "./api";
 import { QrCode, qrPng } from "./qr";
 import s from "./share.module.css";
@@ -41,6 +41,14 @@ export function ShareCenter({ defaultFromName }: { defaultFromName: string }) {
       setQr({ invite: inv, url });
     } catch (e) { setToast((e as Error).message || "Couldn't make the QR code. Try again."); }
   }
+  const permanent = invites.find((i) => i.isPermanent);
+  async function openPermanent() {
+    try {
+      const r = await api.permanent(defaultFromName);
+      await load();
+      if (r.url) setQr({ invite: r.invite, url: r.url });
+    } catch (e) { setToast((e as Error).message || "Couldn't make the permanent QR code. Try again."); }
+  }
   async function toggle(inv: Invite) {
     await (inv.status === "active" ? api.deactivate(inv.id) : api.reactivate(inv.id));
     setToast(inv.status === "active" ? "Link switched off. It stops working right away." : "Link is live again.");
@@ -62,9 +70,25 @@ export function ShareCenter({ defaultFromName }: { defaultFromName: string }) {
 
       {tab === "links" && (
         <section className={s.list}>
+          <article className={s.item} data-off={permanent ? permanent.status !== "active" : false}>
+            <div className={s.itemHead}>
+              <span className={s.kind}>Permanent QR</span>
+              {permanent && <span className={s.state}>{permanent.status === "active" ? "Live" : "Off"}</span>}
+            </div>
+            <h2 className={s.itemTitle}>Your permanent QR code</h2>
+            <p className={s.meta}>
+              One reusable code for cards, signs and events. It never expires, has no response limit, and needs no login or app.
+              {permanent ? ` ${permanent.useCount} ${permanent.useCount === 1 ? "response" : "responses"} so far.` : ""}
+            </p>
+            <div className={s.actions}>
+              <button onClick={openPermanent} disabled={permanent ? permanent.status !== "active" : false}>{permanent ? "Show QR code" : "Create my permanent QR code"}</button>
+              {permanent && <button onClick={() => setBuilder({ invite: permanent })}>Edit questions</button>}
+              {permanent && <button onClick={() => toggle(permanent)}>{permanent.status === "active" ? "Switch off" : "Switch on"}</button>}
+            </div>
+          </article>
           <button className={s.primary} onClick={() => setBuilder({})}>New share link</button>
           {invites.length === 0 && <p className={s.empty}>No links yet. Make one for a person, or one for a whole office.</p>}
-          {invites.map((inv) => (
+          {invites.filter((inv) => !inv.isPermanent).map((inv) => (
             <article key={inv.id} className={s.item} data-off={inv.status !== "active"}>
               <div className={s.itemHead}>
                 <span className={s.kind}>{inv.kind === "office" ? "Office" : "Individual"}</span>
@@ -91,7 +115,7 @@ export function ShareCenter({ defaultFromName }: { defaultFromName: string }) {
           {subs.length === 0 && <p className={s.empty}>You&apos;re all caught up. New answers will appear here.</p>}
           {subs.map((sub) => (
             <button key={sub.id} className={s.inboxItem} onClick={() => setReview(sub.id)}>
-              <strong>{sub.answers.name || "Someone (no name given)"}</strong>
+              <strong>{sub.answers.name || sub.answers.contact?.email || sub.answers.contact?.phone || "Someone (no name given)"}</strong>
               <span>{sub.inviteLabel} · {ago(sub.submittedAt)}</span>
               <span className={s.preview}>{Object.keys(sub.answers).length} details shared</span>
             </button>
@@ -203,7 +227,7 @@ function InviteBuilder({ invite, pickers, defaultFromName, onClose, onSaved }: {
         ))}
       </fieldset>
 
-      <details className={s.more}>
+      {!invite?.isPermanent && <details className={s.more}>
         <summary>Limits</summary>
         <label className={s.field}><span>Stop accepting answers after</span>
           <input type="date" value={f.expiresAt ? f.expiresAt.slice(0, 10) : ""}
@@ -214,7 +238,7 @@ function InviteBuilder({ invite, pickers, defaultFromName, onClose, onSaved }: {
           <label className={s.check}><input type="checkbox" checked={f.showOfficeName ?? true} onChange={(e) => set({ showOfficeName: e.target.checked })} />
             <span>Show the office name on the form</span></label>
         )}
-      </details>
+      </details>}
 
       {err && <p className={s.error} role="alert">{err}</p>}
       <button className={s.primary} onClick={save} disabled={busy}>{busy ? "Saving…" : invite ? "Save changes" : "Create link and QR code"}</button>
@@ -253,7 +277,9 @@ function QrSheet({ invite, url, onClose, onRotated }: { invite: Invite; url: str
         <button onClick={() => window.print()}>Print card</button>
       </div>
       <p className={s.fine}>Anyone with this link can send you answers; nobody can use it to see anything. If it ends up somewhere it shouldn&apos;t, make a new link.</p>
-      <button className={s.linkBtn} onClick={rotate}>Make a new link (old one stops working)</button>
+      {invite.isPermanent
+        ? <p className={s.fine}>This link never changes, so printed copies keep working. Contact card changes in The Workshop show up automatically.</p>
+        : <button className={s.linkBtn} onClick={rotate}>Make a new link (old one stops working)</button>}
     </Sheet>
   );
 }
@@ -291,6 +317,7 @@ function Review({ id, pickers, onClose, onDone }: { id: string; pickers: Pickers
     const m: Partial<Record<QuestionKey, Mode>> = {};
     for (const k of keys) {
       if (k === "name") { m.name = target === "new" ? "add" : "skip"; continue; }
+      if (k === "contact") { m.contact = "add"; continue; }
       if (k === "birthday") { m.birthday = !snap?.birthday ? "add" : fmtBday(snap.birthday) === fmtBday(d.submission.answers.birthday) ? "skip" : "replace"; continue; }
       const existing = snap?.values[k] ?? [];
       const incoming = String(d.submission.answers[k as keyof typeof d.submission.answers] ?? "").trim().toLowerCase();
@@ -388,6 +415,8 @@ function Review({ id, pickers, onClose, onDone }: { id: string; pickers: Pickers
                 </span>
               ) : k === "birthday" ? (
                 <span className={s.value}>{fmtBday(a.birthday)}</span>
+              ) : k === "contact" ? (
+                <ContactEditor value={(vals.contact ?? {}) as ContactVal} onChange={(c) => setVals({ ...vals, contact: c })} />
               ) : (
                 <textarea rows={1} value={String(vals[k] ?? "")} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
               )}
@@ -420,6 +449,21 @@ function Review({ id, pickers, onClose, onDone }: { id: string; pickers: Pickers
 }
 
 // ---------------------------------------------------------------------------
+
+type ContactVal = { method?: string; phone?: string; email?: string };
+function ContactEditor({ value, onChange }: { value: ContactVal; onChange: (v: ContactVal) => void }) {
+  const show = contactFieldsFor(value.method);
+  return (
+    <span className={s.nameRow} style={{ flexWrap: "wrap" }}>
+      <select aria-label="Preferred contact method" value={value.method ?? ""} onChange={(e) => onChange({ ...value, method: e.target.value || undefined })}>
+        <option value="">No method chosen</option>
+        {CONTACT_METHODS.map((m) => <option key={m.value} value={m.value}>{CONTACT_METHOD_LABEL[m.value]}</option>)}
+      </select>
+      {show.phone && <input aria-label="Phone" type="tel" placeholder="Phone" value={value.phone ?? ""} onChange={(e) => onChange({ ...value, phone: e.target.value })} />}
+      {show.email && <input aria-label="Email" type="email" placeholder="Email" value={value.email ?? ""} onChange={(e) => onChange({ ...value, email: e.target.value })} />}
+    </span>
+  );
+}
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {

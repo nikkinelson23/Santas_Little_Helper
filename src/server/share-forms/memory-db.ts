@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import type { Answers, QuestionKey } from "@/lib/share-forms/questions";
 import { normalize, trigramSimilarity, type CandidateOrganization, type CandidatePerson } from "@/lib/share-forms/matching";
-import type { ApproveInput, ApproveResult, Invite, NewInvite, PersonSnapshot, Pickers, PublicForm, ShareFormsDb, Submission, SubmitResult } from "./types";
+import type { ApproveInput, ApproveResult, ContactCard, Invite, NewInvite, PersonSnapshot, Pickers, PublicForm, ShareFormsDb, Submission, SubmitResult } from "./types";
 
 interface Row extends Invite { tokenHash: string; tokenSealed: string }
 interface SubRow extends Submission { ipHash: string }
@@ -16,6 +16,7 @@ export class MemoryShareFormsDb implements ShareFormsDb {
   submissions: SubRow[] = [];
   people: MemPerson[] = [];
   organizations: CandidateOrganization[] = [];
+  card: ContactCard | null = null;
   now = () => new Date();
 
   async publicForm(tokenHash: string): Promise<PublicForm> {
@@ -37,8 +38,11 @@ export class MemoryShareFormsDb implements ShareFormsDb {
     if (form.state !== "open") return { result: form.state === "used" ? "used" : form.state === "not_found" ? "not_found" : "inactive" };
     const inv = this.invites.find((i) => i.tokenHash === tokenHash)!;
     if (Object.keys(answers).some((k) => !inv.questions.includes(k as QuestionKey))) return { result: "invalid" };
-    const hourAgo = this.now().getTime() - 3600_000;
-    if (this.submissions.filter((s) => s.inviteId === inv.id && s.ipHash === ipHash && new Date(s.submittedAt).getTime() > hourAgo).length >= 5)
+    const hourAgo = this.now().getTime() - 3600_000, dayAgo = this.now().getTime() - 86400_000;
+    const mine = this.submissions.filter((s) => s.inviteId === inv.id && s.ipHash === ipHash);
+    if (mine.some((s) => new Date(s.submittedAt).getTime() > dayAgo && JSON.stringify(s.answers) === JSON.stringify(answers)))
+      return { result: "duplicate", inviteLabel: inv.label, accountId: "acct-demo" };
+    if (mine.filter((s) => new Date(s.submittedAt).getTime() > hourAgo).length >= (inv.isPermanent ? 30 : 20))
       return { result: "rate_limited" };
     this.submissions.push({ id: randomUUID(), inviteId: inv.id, answers, status: "pending", submittedAt: this.now().toISOString(), resultPersonId: null, ipHash });
     inv.useCount++; inv.lastSubmittedAt = this.now().toISOString();
@@ -50,7 +54,7 @@ export class MemoryShareFormsDb implements ShareFormsDb {
   async getInvite(id: string) { const r = this.invites.find((i) => i.id === id); return r ? this.pub(r) : null; }
   async getSealedToken(id: string) { return this.invites.find((i) => i.id === id)?.tokenSealed ?? null; }
   async createInvite(input: NewInvite) {
-    const r: Row = { ...input, id: randomUUID(), status: "active", useCount: 0, lastSubmittedAt: null, createdAt: this.now().toISOString() };
+    const r: Row = { ...input, isPermanent: input.isPermanent ?? false, id: randomUUID(), status: "active", useCount: 0, lastSubmittedAt: null, createdAt: this.now().toISOString() };
     this.invites.push(r);
     return this.pub(r);
   }
@@ -60,6 +64,16 @@ export class MemoryShareFormsDb implements ShareFormsDb {
     Object.assign(r, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)));
     return this.pub(r);
   }
+  async publicContactCard(tokenHash: string) {
+    const inv = this.invites.find((i) => i.tokenHash === tokenHash && i.status === "active");
+    const c = this.card;
+    return inv && c && c.enabled && (c.fullName || c.phone || c.email) ? c : null;
+  }
+  async permanentSealedTokenFor() { return this.invites.find((i) => i.isPermanent && i.status === "active")?.tokenSealed ?? null; }
+  async getContactCard() { return this.card; }
+  async saveContactCard(card: ContactCard) { this.card = { ...card, updatedAt: this.now().toISOString() }; return this.card; }
+  async peopleByContact() { return []; }
+
   async rotateToken(id: string, tokenHash: string, tokenSealed: string) {
     const r = this.invites.find((i) => i.id === id);
     if (!r) return false;

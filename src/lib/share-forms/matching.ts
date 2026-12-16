@@ -17,6 +17,8 @@ export interface CandidatePerson {
   nickname?: string | null;
   birthday?: { month: number; day: number; year?: number | null } | null;
   organizations: { id: string; name: string }[];
+  /** Already has the phone number or email they entered. */
+  sameContact?: boolean;
 }
 
 export interface CandidateOrganization {
@@ -157,6 +159,9 @@ export function rankPersonMatches(
       score += 40; reasons.push("Your personal invite was sent to this contact");
     }
 
+    // Same phone or email: almost certainly the same person.
+    if (p.sameContact) { score += 70; reasons.push("Same phone or email"); }
+
     // Office
     if (invite.organizationId && p.organizations.some((o) => o.id === invite.organizationId)) {
       score += 15; reasons.push("Already linked to the invite's office");
@@ -179,7 +184,7 @@ export function rankPersonMatches(
 
     score = Math.max(0, Math.min(100, score));
     // An identical name is always shown, even with conflicts, so duplicates can't slip past review.
-    if (score >= POSSIBLE_MATCH || exactName) {
+    if (score >= POSSIBLE_MATCH || exactName || p.sameContact) {
       results.push({ personId: p.id, score, level: score >= STRONG_MATCH ? "strong" : "possible", reasons, conflicts });
     }
   }
@@ -217,8 +222,12 @@ export function suggestOrganization(
  */
 export function findDuplicateSubmissions<T extends { id: string; answers: Answers }>(target: T, others: T[]): string[] {
   const n = normalize(target.answers.name);
-  if (!n) return [];
+  const digits = (s?: string) => (s ?? "").replace(/\D/g, "");
+  const phone = digits(target.answers.contact?.phone), email = (target.answers.contact?.email ?? "").toLowerCase();
   return others
-    .filter((o) => o.id !== target.id && normalize(o.answers.name) && trigramSimilarity(n, normalize(o.answers.name)) >= 0.8)
+    .filter((o) => o.id !== target.id && (
+      (n && normalize(o.answers.name) && trigramSimilarity(n, normalize(o.answers.name)) >= 0.8) ||
+      (phone.length >= 7 && digits(o.answers.contact?.phone) === phone) ||
+      (email && (o.answers.contact?.email ?? "").toLowerCase() === email)))
     .map((o) => o.id);
 }

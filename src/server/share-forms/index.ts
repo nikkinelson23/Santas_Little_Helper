@@ -78,7 +78,7 @@ function requireShareConfig(app: Hono<AppEnv>, paths: string[]) {
 }
 
 const PUBLIC_PATHS = ['/public/forms', '/public/forms/*']
-const OWNER_PATHS = ['/share-invites', '/share-invites/*', '/share-submissions', '/share-submissions/*', '/share-options']
+const OWNER_PATHS = ['/share-invites', '/share-invites/*', '/share-submissions', '/share-submissions/*', '/share-options', '/contact-card']
 
 /** Public: /public/forms/* (no login). */
 export function shareFormsPublic() {

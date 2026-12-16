@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { AccountActions } from './AccountActions'
-import { MakersMark } from '@/components/brand/MakersMark'
+import { ContactCardEditor } from './ContactCardEditor'
 
 export const metadata = { title: 'The Workshop' }
 
@@ -23,8 +23,8 @@ export default async function SettingsPage() {
         <p><strong>iPhone:</strong> open this site in Safari, tap Share, then Add to Home Screen.</p>
         <p><strong>Android:</strong> open in Chrome, tap the menu, then Install app.</p>
       </div>
+      <ContactCardEditor />
       <AccountActions />
-      <MakersMark />
     </main>
   )
 }

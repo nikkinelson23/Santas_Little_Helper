@@ -2,7 +2,7 @@
 /** Typed client for the owner share-form API. */
 import type { QuestionKey, Answers } from "@/lib/share-forms/questions";
 import type { OrganizationSuggestion, PersonMatch } from "@/lib/share-forms/matching";
-import type { Invite, PersonSnapshot, Pickers, Submission } from "@/server/share-forms/types";
+import type { ContactCard, Invite, PersonSnapshot, Pickers, Submission } from "@/server/share-forms/types";
 
 const BASE = "/api/v1";
 
@@ -40,6 +40,9 @@ export const api = {
   deactivate: (id: string) => call<{ invite: Invite }>(`/share-invites/${id}/deactivate`, { method: "POST" }),
   reactivate: (id: string) => call<{ invite: Invite }>(`/share-invites/${id}/reactivate`, { method: "POST" }),
   rotate: (id: string) => call<{ url: string }>(`/share-invites/${id}/rotate`, { method: "POST" }),
+  permanent: (fromName: string) => call<{ invite: Invite; url: string | null }>("/share-invites/permanent", { method: "POST", body: JSON.stringify({ fromName }) }),
+  contactCard: () => call<{ card: ContactCard | null }>("/contact-card"),
+  saveContactCard: (c: ContactCard) => call<{ card: ContactCard }>("/contact-card", { method: "PUT", body: JSON.stringify(c) }),
   options: () => call<Pickers>("/share-options"),
   submissions: (status: "pending" | "approved" | "discarded" | "all" = "pending") =>
     call<{ submissions: (Submission & { inviteLabel: string })[] }>(`/share-submissions?status=${status}`),
@@ -50,4 +53,4 @@ export const api = {
   discard: (id: string) => call<{ ok: true }>(`/share-submissions/${id}/discard`, { method: "POST" }),
 };
 
-export type { Answers, Invite, Submission, PersonSnapshot, Pickers };
+export type { Answers, ContactCard, Invite, Submission, PersonSnapshot, Pickers };

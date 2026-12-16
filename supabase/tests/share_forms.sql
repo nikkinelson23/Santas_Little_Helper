@@ -59,15 +59,16 @@ begin
     '{"name":"Priya Raman","drink":"Decaf oat latte","snack":"Pretzels","dessert":"Lemon bars","dietary":"No shellfish","birthday":{"month":3,"day":14}}', 'ip1')) = 'ok', 'submit ok';
   assert (select result from public.share_form_submit(repeat('a', 64), '{"name":"Theo Park","birthday":{"month":7,"day":4}}', 'ip2')) = 'ok', 'submit 2';
   assert (select result from public.share_form_submit(repeat('a', 64), '{"name":"Priya Ramen"}', 'ip3')) = 'ok', 'submit 3 (typo dup)';
-  for i in 1..5 loop perform public.share_form_submit(repeat('a', 64), '{"name":"Spam"}', 'ip9'); end loop;
-  assert (select result from public.share_form_submit(repeat('a', 64), '{"name":"Spam"}', 'ip9')) = 'rate_limited', 'rate limit';
+  assert (select result from public.share_form_submit(repeat('a', 64), '{"name":"Theo Park","birthday":{"month":7,"day":4}}', 'ip2')) = 'duplicate', 'identical resubmission stored once';
+  for i in 1..20 loop perform public.share_form_submit(repeat('a', 64), jsonb_build_object('name', 'Spam ' || i), 'ip9'); end loop;
+  assert (select result from public.share_form_submit(repeat('a', 64), '{"name":"Spam 21"}', 'ip9')) = 'rate_limited', 'rate limit';
 
   assert (select result from public.share_form_submit(repeat('b', 64), '{"name":"Marcus Lee"}', 'ip4')) = 'ok', 'individual ok';
   assert (select result from public.share_form_submit(repeat('b', 64), '{"name":"Marcus Lee"}', 'ip5')) = 'used', 'single use';
   assert (select state from public.share_form_public(repeat('b', 64))) = 'used', 'used state';
   assert (select heading from public.share_form_public(repeat('b', 64))) is null, 'used form reveals nothing';
 end $$;
-delete from public.share_submissions where answers->>'name' = 'Spam';
+delete from public.share_submissions where answers->>'name' like 'Spam%';
 reset role;
 
 -- ---------- Anonymous role sees nothing ----------
@@ -165,6 +166,92 @@ set local role service_role;
 do $$ begin
   assert (select state from public.share_form_public(repeat('a', 64))) = 'inactive', 'deactivated link closed';
   assert (select result from public.share_form_submit(repeat('a', 64), '{"name":"Late"}', 'ip7')) = 'inactive', 'deactivated link refuses';
+end $$;
+reset role;
+
+-- ---------- Permanent QR link, preferred contact, contact card ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}';
+insert into public.share_invites (id, kind, label, from_name, questions, token_hash, token_sealed, is_permanent)
+values ('66666666-6666-4666-8666-666666666666', 'individual', 'Permanent QR code', 'Nikki', array['name','contact','drink'], repeat('c', 64), 'sealed-3', true);
+do $$ begin
+  insert into public.share_invites (kind, label, questions, token_hash, token_sealed, is_permanent)
+  values ('individual', 'Second permanent', array['name'], repeat('d', 64), 'sealed-4', true);
+  raise exception 'FAIL: two permanent links';
+exception when unique_violation then null; end $$;
+do $$ begin
+  update public.share_invites set token_hash = repeat('e', 64) where id = '66666666-6666-4666-8666-666666666666';
+  raise exception 'FAIL: permanent link rotated';
+exception when insufficient_privilege then null; end $$;
+update public.share_invites set max_uses = 1, expires_at = now() - interval '1 day' where id = '66666666-6666-4666-8666-666666666666';
+do $$ begin
+  assert (select max_uses is null and expires_at is null from public.share_invites where id = '66666666-6666-4666-8666-666666666666'), 'permanent link never limited';
+  assert (select is_permanent from public.share_invites where id = '66666666-6666-4666-8666-666666666666'), 'owner can read is_permanent';
+end $$;
+insert into public.contact_cards (full_name, phone, email, helper_url) values ('Test Owner', '555-010-0000', 'owner@example.test', 'https://example.test/f/x');
+reset role;
+
+set local role service_role;
+do $$ begin
+  assert (select result from public.share_form_submit(repeat('c', 64),
+    '{"name":"Rosa Diaz","contact":{"method":"call_text","phone":"(555) 222-3333"}}', 'ipA')) = 'ok', 'permanent submit';
+  assert (select result from public.share_form_submit(repeat('c', 64),
+    '{"name":"Sam Wu","contact":{"method":"email","email":"sam@example.test"}}', 'ipB')) = 'ok', 'permanent submit 2';
+  assert (select result from public.share_form_submit(repeat('c', 64),
+    '{"name":"Sam Woo","contact":{"method":"email","email":"sam@example.test"}}', 'ipC')) = 'ok', 'permanent submit 3';
+  assert (select state from public.share_form_public(repeat('c', 64))) = 'open', 'permanent stays open';
+  assert (select full_name from public.share_form_contact_card(repeat('c', 64))) = 'Test Owner', 'card served';
+  assert (select full_name from public.share_form_contact_card(repeat('b', 64))) = 'Test Owner', 'card served after one-use link is used';
+  assert (select count(*) from public.share_form_contact_card(repeat('f', 64))) = 0, 'no card for unknown token';
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  perform public.share_form_contact_card(repeat('c', 64));
+  raise exception 'FAIL: anon called share_form_contact_card';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  perform 1 from public.contact_cards;
+  raise exception 'FAIL: anon read contact_cards';
+exception when insufficient_privilege then null; end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"bbbbbbbb-0000-4000-8000-000000000002","role":"authenticated"}';
+do $$ begin
+  assert (select count(*) from public.contact_cards) = 0, 'stranger sees no contact card';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}';
+do $$
+declare s_rosa uuid; s_sam uuid; s_sam2 uuid; pid uuid;
+begin
+  select id into s_rosa from public.share_submissions where answers->>'name' = 'Rosa Diaz';
+  select id into s_sam  from public.share_submissions where answers->>'name' = 'Sam Wu';
+  select id into s_sam2 from public.share_submissions where answers->>'name' = 'Sam Woo';
+  pid := public.approve_share_submission(s_rosa, 'create', null, null, '{"name":"add","contact":"add"}',
+    '{"first_name":"Rosa","last_name":"Diaz","contact":{"method":"call_text","phone":"(555) 222-3333"}}');
+  assert (select preferred_contact_method::text from public.people where id = pid) = 'call_or_text', 'preferred method saved';
+  assert (select value from public.contact_methods where person_id = pid and kind = 'phone' and is_primary) = '(555) 222-3333', 'phone saved as primary';
+
+  pid := public.approve_share_submission(s_sam, 'create', null, null, '{"name":"add","contact":"add"}',
+    '{"first_name":"Sam","last_name":"Wu","contact":{"method":"email","email":"Sam@Example.test"}}');
+  assert (select value from public.contact_methods where person_id = pid and kind = 'email') = 'sam@example.test', 'email saved';
+
+  -- A different name with the same email is refused as a duplicate.
+  begin
+    perform public.approve_share_submission(s_sam2, 'create', null, null, '{"name":"add","contact":"add"}',
+      '{"first_name":"Samantha","last_name":"Woolf","contact":{"method":"email","email":"sam@example.test"}}');
+    raise exception 'FAIL: same-email duplicate created';
+  exception when unique_violation then null; end;
+
+  -- Updating with the same email adds nothing twice.
+  perform public.approve_share_submission(s_sam2, 'update', pid, null, '{"contact":"add"}',
+    '{"contact":{"method":"text","email":"sam@example.test"}}');
+  assert (select count(*) from public.contact_methods where person_id = pid and kind = 'email') = 1, 'no duplicate email';
+  assert (select preferred_contact_method::text from public.people where id = pid) = 'email', 'add keeps the existing preference';
 end $$;
 reset role;
 
