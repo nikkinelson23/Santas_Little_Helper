@@ -11,6 +11,11 @@ function isPublic(pathname: string) {
 // Refreshes the Supabase session cookie on every request and sends signed-out
 // visitors of app pages to /login. API routes do their own auth checks.
 export async function updateSession(request: NextRequest) {
+  // Respondents on the public QR form never have a session: skip the auth round trip
+  // so the form and its submit/contact-card calls stay fast and can't fail on it.
+  const path = request.nextUrl.pathname
+  if (path.startsWith('/f/') || path.startsWith('/api/v1/public/')) return NextResponse.next({ request })
+
   let response = NextResponse.next({ request })
 
   const supabase = createServerClient(publicEnv.supabaseUrl, publicEnv.supabasePublishableKey, {

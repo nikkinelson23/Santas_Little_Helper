@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { QuestionDef } from "@/lib/share-forms/questions";
+import { CONTACT_METHODS, contactFieldsFor, type QuestionDef } from "@/lib/share-forms/questions";
 import styles from "./share-form.module.css";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -19,7 +19,12 @@ type Props = {
   officeName: string | null;
   questions: QuestionDef[];
   turnstileSiteKey: string;
+  /** First name on the owner's contact card, or null when there's no card. */
+  cardName?: string | null;
 };
+
+type Contact = { method: string; phone: string; email: string };
+const EMPTY_CONTACT: Contact = { method: "", phone: "", email: "" };
 
 type Birthday = { month: string; day: string; year: string };
 
@@ -32,6 +37,8 @@ declare global {
 export function ShareForm(p: Props) {
   const [text, setText] = useState<Record<string, string>>({});
   const [bday, setBday] = useState<Birthday>({ month: "", day: "", year: "" });
+  const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
+  const [cardChoice, setCardChoice] = useState<"open" | "added" | "later">("open");
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [captcha, setCaptcha] = useState(p.turnstileSiteKey ? "" : "dev");
@@ -44,12 +51,12 @@ export function ShareForm(p: Props) {
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) ?? "null");
-      if (d) { setText(d.text ?? {}); setBday(d.bday ?? { month: "", day: "", year: "" }); }
+      if (d) { setText(d.text ?? {}); setBday(d.bday ?? { month: "", day: "", year: "" }); setContact({ ...EMPTY_CONTACT, ...(d.contact ?? {}) }); }
     } catch { /* storage unavailable */ }
   }, [draftKey]);
   useEffect(() => {
-    try { localStorage.setItem(draftKey, JSON.stringify({ text, bday })); } catch { /* ignore */ }
-  }, [draftKey, text, bday]);
+    try { localStorage.setItem(draftKey, JSON.stringify({ text, bday, contact })); } catch { /* ignore */ }
+  }, [draftKey, text, bday, contact]);
 
   // Cloudflare Turnstile (invisible for most people).
   useEffect(() => {
@@ -65,9 +72,17 @@ export function ShareForm(p: Props) {
     document.head.appendChild(s);
   }, [p.turnstileSiteKey]);
 
+  const show = contactFieldsFor(contact.method);
+  const contactAnswer = useMemo(() => {
+    const c: Record<string, string> = {};
+    if (contact.method) c.method = contact.method;
+    if (show.phone && contact.phone.trim()) c.phone = contact.phone.trim();
+    if (show.email && contact.email.trim()) c.email = contact.email.trim();
+    return c;
+  }, [contact, show.phone, show.email]);
   const answered = useMemo(
-    () => p.questions.filter((q) => (q.kind === "birthday" ? bday.month && bday.day : (text[q.key] ?? "").trim())).length,
-    [p.questions, text, bday],
+    () => p.questions.filter((q) => (q.kind === "birthday" ? bday.month && bday.day : q.kind === "contact" ? Object.keys(contactAnswer).length > 0 : (text[q.key] ?? "").trim())).length,
+    [p.questions, text, bday, contactAnswer],
   );
   const firstName = (text.name ?? "").trim().split(/\s+/)[0] || p.greetingName || "";
   const daysIn = bday.month ? new Date(Number(bday.year) || 2000, Number(bday.month), 0).getDate() : 31;
@@ -78,11 +93,15 @@ export function ShareForm(p: Props) {
     if (answered === 0) { setError("Share at least one little thing first."); return; }
     if (!consent) { setError("Please tick the box to say you're happy to share this."); return; }
     if (!captcha) { setError("One moment, we're checking you're not a robot."); return; }
+    if (contactAnswer.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactAnswer.email)) { setError("Please check your email address."); return; }
+    if (contactAnswer.phone && contactAnswer.phone.replace(/\D/g, "").length < 7) { setError("Please check your phone number."); return; }
 
     const answers: Record<string, unknown> = {};
     for (const q of p.questions) {
       if (q.kind === "birthday") {
         if (bday.month && bday.day) answers.birthday = { month: +bday.month, day: +bday.day, ...(bday.year ? { year: +bday.year } : {}) };
+      } else if (q.kind === "contact") {
+        if (Object.keys(contactAnswer).length) answers.contact = contactAnswer;
       } else if ((text[q.key] ?? "").trim()) answers[q.key] = text[q.key].trim();
     }
     setStatus("sending");
@@ -104,6 +123,7 @@ export function ShareForm(p: Props) {
         : j.error === "used" ? "This link has already been used. Ask for a fresh one if you'd like to update your answers."
         : j.error === "inactive" ? "This link isn't active anymore."
         : j.error === "bot_check_failed" ? "We couldn't confirm you're human. Please refresh and try again."
+        : j.error === "invalid" && Array.isArray(j.issues) && j.issues.length ? `Please check your answers: ${String(j.issues[0]).replace(/^[\w.]+: /, "")}`
         : "Something went wrong. Your answers are saved on this device, so you can try again.",
       );
       if (window.turnstile) { window.turnstile.reset(); setCaptcha(p.turnstileSiteKey ? "" : "dev"); }
@@ -114,14 +134,25 @@ export function ShareForm(p: Props) {
   }
 
   if (status === "done") {
+    const who = p.cardName || p.fromName || "me";
     return (
       <section className={styles.card} aria-live="polite">
         <p className={styles.ornament} aria-hidden>✦</p>
-        <h1 className={styles.title}>Thank you{firstName ? `, ${firstName}` : ""}!</h1>
+        <h1 className={styles.title}>You&apos;re on the Nice List!</h1>
         <p className={styles.lead}>
-          {p.fromName ? `${p.fromName} will` : "I'll"} treasure these little details. You can close this page now.
+          Thank you{firstName ? `, ${firstName}` : ""}! {p.fromName ? `${p.fromName} will` : "I'll"} treasure these little details.
         </p>
-        <p className={styles.fine}>Want something changed or removed later? Just let {p.fromName || "me"} know.</p>
+        {p.cardName && cardChoice === "open" && (
+          <div className={styles.cardOffer}>
+            <a className={styles.submit} href={`/api/v1/public/forms/${encodeURIComponent(p.token)}/contact-card`}
+              onClick={() => setTimeout(() => setCardChoice("added"), 400)}>
+              Add {who} to My Contacts
+            </a>
+            <button type="button" className={styles.later} onClick={() => setCardChoice("later")}>Maybe later</button>
+          </div>
+        )}
+        {cardChoice === "added" && <p className={styles.fine}>Your phone will offer to save the contact. Look for it in your downloads if it doesn&apos;t open on its own.</p>}
+        <p className={styles.fine}>You can close this page now. Want something changed or removed later? Just let {p.fromName || "me"} know.</p>
       </section>
     );
   }
@@ -143,7 +174,34 @@ export function ShareForm(p: Props) {
       <ol className={styles.questions}>
         {p.questions.map((q) => (
           <li key={q.key} className={styles.q}>
-            {q.kind === "birthday" ? (
+            {q.kind === "contact" ? (
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.label}>{q.label}</legend>
+                {q.hint && <p className={styles.hint}>{q.hint}</p>}
+                <div className={styles.methods} role="radiogroup" aria-label="Preferred contact method">
+                  {CONTACT_METHODS.map((m) => (
+                    <button key={m.value} type="button" role="radio" aria-checked={contact.method === m.value} className={styles.method}
+                      onClick={() => setContact({ ...contact, method: contact.method === m.value ? "" : m.value })}>
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                {show.phone && (
+                  <label className={styles.field}>
+                    <span className={styles.hint}>Mobile number</span>
+                    <input type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="(555) 123-4567"
+                      value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} />
+                  </label>
+                )}
+                {show.email && (
+                  <label className={styles.field}>
+                    <span className={styles.hint}>Email</span>
+                    <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254}
+                      placeholder="you@example.com" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
+                  </label>
+                )}
+              </fieldset>
+            ) : q.kind === "birthday" ? (
               <fieldset className={styles.fieldset}>
                 <legend className={styles.label}>{q.label}</legend>
                 {q.hint && <p className={styles.hint}>{q.hint}</p>}

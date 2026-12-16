@@ -7,13 +7,15 @@
  */
 import { z } from "zod";
 
-export type QuestionKind = "text" | "longtext" | "birthday" | "color";
+export type QuestionKind = "text" | "longtext" | "birthday" | "color" | "contact";
 
 /** Where an approved answer lands in the contact model. */
 export type QuestionTarget =
   | { type: "person_name" }
   | { type: "organization_name" }
   | { type: "important_date"; kind: "birthday" }
+  /** people.preferred_contact_method + contact_methods (phone, email). */
+  | { type: "contact" }
   /** category = The Nice List preference_categories.slug; marker = preferences.details (must match app.share_question_map()). */
   | { type: "preference"; category: string; marker?: string };
 
@@ -34,6 +36,7 @@ export const QUESTION_KEYS = [
   "name",
   "business",
   "birthday",
+  "contact",
   "drink",
   "snack",
   "restaurant",
@@ -51,6 +54,7 @@ export const QUESTIONS: readonly QuestionDef[] = [
   { key: "name", label: "What should I call you?", hint: "First and last name, plus a nickname if you go by one.", placeholder: "Priya Raman", kind: "text", maxLength: 120, target: { type: "person_name" }, defaultOn: true },
   { key: "business", label: "Where do you work?", hint: "Your business or office.", placeholder: "Brightwater Dental, Northgate office", kind: "text", maxLength: 160, target: { type: "organization_name" }, defaultOn: true },
   { key: "birthday", label: "When's your birthday?", hint: "Month and day are plenty. The year is completely optional.", placeholder: "", kind: "birthday", maxLength: 10, target: { type: "important_date", kind: "birthday" }, defaultOn: true },
+  { key: "contact", label: "How do you like to be contacted?", hint: "Optional. Pick what works best and add a number or email if you like.", placeholder: "", kind: "contact", maxLength: 300, target: { type: "contact" }, defaultOn: true },
   { key: "drink", label: "Your go-to coffee or drink order", hint: "Be as specific as you like.", placeholder: "Oat-milk latte, extra hot", kind: "text", maxLength: 200, target: { type: "preference", category: "coffee_drinks" }, defaultOn: true },
   { key: "snack", label: "Favorite snack", hint: "Sweet, salty, or both.", placeholder: "Salted dark chocolate almonds", kind: "text", maxLength: 200, target: { type: "preference", category: "snacks_desserts", marker: "Favorite snack" }, defaultOn: true },
   { key: "restaurant", label: "Favorite restaurant", hint: "Local spot, chain, or a cuisine you love.", placeholder: "Any good Thai place", kind: "text", maxLength: 200, target: { type: "preference", category: "restaurants" }, defaultOn: true },
@@ -70,6 +74,27 @@ export const QUESTION_BY_KEY: Record<QuestionKey, QuestionDef> = Object.fromEntr
 export const DEFAULT_HEADING = "Help me remember your favorite things!";
 export const DEFAULT_INTRO =
   "I love being able to surprise the people I work with. Share as much or as little as you like. Every question is optional.";
+
+/** Preferred contact method choices, in display order. */
+export const CONTACT_METHODS = [
+  { value: "text", label: "Text" },
+  { value: "call", label: "Call" },
+  { value: "call_text", label: "Call or text" },
+  { value: "email", label: "Email" },
+  { value: "no_preference", label: "No preference" },
+] as const;
+export type ContactMethod = (typeof CONTACT_METHODS)[number]["value"];
+export const CONTACT_METHOD_LABEL: Record<string, string> = {
+  ...Object.fromEntries(CONTACT_METHODS.map((m) => [m.value, m.label])),
+  call_or_text: "Call or text", in_person: "In person", video: "Video", social: "Social",
+};
+
+/** Which fields to show for a chosen method (none chosen = both). */
+export function contactFieldsFor(method: string | undefined | null): { phone: boolean; email: boolean } {
+  if (method === "email") return { phone: false, email: true };
+  if (method === "call" || method === "text" || method === "call_text") return { phone: true, email: false };
+  return { phone: true, email: true };
+}
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -94,6 +119,29 @@ export const birthdaySchema = z
   }, "That date doesn't exist");
 export type Birthday = z.infer<typeof birthdaySchema>;
 
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+export const contactAnswerSchema = z
+  .object({
+    method: z.enum(CONTACT_METHODS.map((m) => m.value) as [ContactMethod, ...ContactMethod[]]).optional(),
+    phone: z.string().max(60).transform(cleanText)
+      .refine((v) => v === "" || (/^[0-9+().\-\s]+$/.test(v) && v.replace(/\D/g, "").length >= 7 && v.replace(/\D/g, "").length <= 15), "Check the phone number")
+      .optional(),
+    email: z.string().max(254).transform((v) => cleanText(v).toLowerCase())
+      .refine((v) => v === "" || EMAIL_RE.test(v), "Check the email address")
+      .optional(),
+  })
+  .strict()
+  .transform((c) => {
+    // Keep only the fields that fit the chosen method, and drop blanks.
+    const show = contactFieldsFor(c.method);
+    const out: { method?: ContactMethod; phone?: string; email?: string } = {};
+    if (c.method) out.method = c.method;
+    if (show.phone && c.phone) out.phone = c.phone;
+    if (show.email && c.email) out.email = c.email;
+    return out;
+  });
+export type ContactAnswer = z.infer<typeof contactAnswerSchema>;
+
 export const inviteSettingsSchema = z.object({
   heading: z.string().max(120).transform(cleanText).default(DEFAULT_HEADING),
   intro: z.string().max(600).transform(cleanText).default(DEFAULT_INTRO),
@@ -116,6 +164,8 @@ export function answersSchemaFor(enabled: readonly QuestionKey[]) {
     shape[key] =
       q.kind === "birthday"
         ? birthdaySchema.optional()
+        : q.kind === "contact"
+        ? contactAnswerSchema.optional()
         : z
             .string()
             .max(q.maxLength * 2) // pre-clean allowance; enforced again below
@@ -125,7 +175,7 @@ export function answersSchemaFor(enabled: readonly QuestionKey[]) {
   }
   return z.object(shape).strict();
 }
-export type Answers = Partial<Record<Exclude<QuestionKey, "birthday">, string>> & { birthday?: Birthday };
+export type Answers = Partial<Record<Exclude<QuestionKey, "birthday" | "contact">, string>> & { birthday?: Birthday; contact?: ContactAnswer };
 
 export const submissionBodySchema = z.object({
   answers: z.record(z.string(), z.unknown()),
@@ -137,7 +187,7 @@ export const submissionBodySchema = z.object({
 
 /** True when the respondent left everything blank. */
 export function isEmptySubmission(a: Answers): boolean {
-  return Object.values(a).every((v) => v === undefined || v === "");
+  return Object.values(a).every((v) => v === undefined || v === "" || (typeof v === "object" && v !== null && Object.keys(v).length === 0));
 }
 
 /** Split "Priya Raman (Pree)" or "Priya “Pree” Raman" into parts. */

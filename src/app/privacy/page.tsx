@@ -1,3 +1,5 @@
+import { SiteFooter } from '@/components/brand/MakersMark'
+
 export default function Privacy() {
   return (
     <main>
@@ -8,7 +10,7 @@ export default function Privacy() {
         <p>You can export everything or delete your account at any time from The Workshop (More → The Workshop).</p>
         <p className="muted">Draft: replace with a reviewed privacy policy before inviting other users.</p>
       </div>
-      <p className="muted small">The Merry Little Ledger™ is a Simply Nikki creation.</p>
+      <SiteFooter />
     </main>
   )
 }

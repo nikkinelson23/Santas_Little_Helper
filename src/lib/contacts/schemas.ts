@@ -13,7 +13,7 @@ const uuid = z.uuid();
 
 export const visibility = z.enum(["private", "shared"]);
 export const contactMethodPreference = z.enum([
-  "call", "text", "email", "in_person", "video", "social", "no_preference",
+  "call", "text", "call_or_text", "email", "in_person", "video", "social", "no_preference",
 ]);
 export const organizationKind = z.enum(["office", "business", "school", "nonprofit", "club", "other"]);
 export const officeSize = z.enum(["1-5", "6-15", "16-50", "51-200", "200+"]);

@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { MakersMark } from '@/components/brand/MakersMark'
 
 export const metadata = { title: 'More' }
 
@@ -32,7 +31,6 @@ export default function MorePage() {
         <li><Link href="/visits"><strong>Office visits</strong></Link><div className="small muted">Plan a visit day and get a pre-visit summary.</div></li>
       </ul>
       <p className="muted small" style={{ textAlign: 'center', fontStyle: 'italic' }}>Remember the little things that mean the big things.</p>
-      <MakersMark />
     </main>
   )
 }

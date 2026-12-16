@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getUserId } from '@/lib/supabase/server'
-import { MakersMark } from '@/components/brand/MakersMark'
+import { SiteFooter } from '@/components/brand/MakersMark'
 
 export default async function Home() {
   if (await getUserId()) redirect('/today')
@@ -14,7 +14,7 @@ export default async function Home() {
         <Link className="button" href="/login">Sign in</Link>
       </div>
       <p className="muted"><Link href="/privacy">Privacy</Link></p>
-      <MakersMark />
+      <SiteFooter />
     </main>
   )
 }

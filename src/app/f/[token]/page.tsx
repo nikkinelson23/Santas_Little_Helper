@@ -13,6 +13,7 @@ import { hashToken, isWellFormedToken } from "@/server/share-forms/tokens";
 import { ShareForm } from "./share-form";
 import { missingShareConfig } from "@/server/share-forms";
 import styles from "./share-form.module.css";
+import { SiteFooter } from "@/components/brand/MakersMark";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +28,11 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const { token } = await params;
   const misconfigured = missingShareConfig().length > 0;
   if (misconfigured) console.error(`Share form page disabled: missing ${missingShareConfig().join(", ")}`);
-  const form = misconfigured
+  const db = misconfigured ? null : new SupabaseShareFormsDb(createAdminClient(), createAdminClient());
+  const form = !db
     ? { state: "unavailable" as const }
     : isWellFormedToken(token)
-    ? await new SupabaseShareFormsDb(createAdminClient(), createAdminClient()).publicForm(hashToken(token))
+    ? await db.publicForm(hashToken(token))
     : { state: "not_found" as const };
 
   if (form.state !== "open") {
@@ -47,10 +49,14 @@ export default async function Page({ params }: { params: Promise<{ token: string
               : "It may have expired or been switched off. If you were expecting a form, ask the person who sent it for a new link."}
           </p>
         </section>
+        <SiteFooter className={styles.pageFooter} />
       </main>
     );
   }
 
+  // Only the first name is sent to the page; the card itself downloads from the API.
+  const card = await db!.publicContactCard(hashToken(token)).catch(() => null);
+  const cardName = card ? (card.fullName.trim().split(/\s+/)[0] || form.fromName || "me") : null;
   const questions = (form.questions ?? []).filter((k): k is QuestionKey => k in QUESTION_BY_KEY).map((k) => QUESTION_BY_KEY[k]);
   return (
     <main className={styles.page}>
@@ -63,7 +69,9 @@ export default async function Page({ params }: { params: Promise<{ token: string
         officeName={form.officeName ?? null}
         questions={questions}
         turnstileSiteKey={serverEnv.TURNSTILE_SITE_KEY ?? ""}
+        cardName={cardName}
       />
+      <SiteFooter className={styles.pageFooter} />
     </main>
   );
 }

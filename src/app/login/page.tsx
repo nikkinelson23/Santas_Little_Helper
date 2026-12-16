@@ -1,5 +1,5 @@
 'use client'
-import { MakersMark } from '@/components/brand/MakersMark'
+import { SiteFooter } from '@/components/brand/MakersMark'
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -64,7 +64,7 @@ function LoginForm() {
         </form>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      <MakersMark />
+      <SiteFooter />
     </main>
   )
 }

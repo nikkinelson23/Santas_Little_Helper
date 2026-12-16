@@ -1,4 +1,4 @@
-// "A Simply Nikki creation" with a discreet golden mustard-seed maker's mark.
+// "A Simply Nikki Creation" with a discreet golden mustard-seed maker's mark.
 export function MustardSeed({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false" style={{ verticalAlign: '-2px' }}>
@@ -9,10 +9,12 @@ export function MustardSeed({ size = 14 }: { size?: number }) {
   )
 }
 
-export function MakersMark() {
+/** Tiny, centered footer shown on every public and signed-in page. */
+export function SiteFooter({ className }: { className?: string }) {
   return (
-    <p className="makers-mark">
-      <MustardSeed /> <span>A Simply Nikki creation</span>
-    </p>
+    <footer className={`site-footer${className ? ` ${className}` : ''}`}>
+      <MustardSeed size={11} /> <span>A Simply Nikki Creation</span>
+    </footer>
   )
 }
+

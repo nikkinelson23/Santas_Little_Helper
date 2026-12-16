@@ -7,21 +7,32 @@
  *   so one account can never see another's invites or submissions.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { questionForPreference, type Answers, type QuestionKey } from "@/lib/share-forms/questions";
+import { CONTACT_METHOD_LABEL, questionForPreference, type Answers, type QuestionKey } from "@/lib/share-forms/questions";
 import { normalize, type InviteContext } from "@/lib/share-forms/matching";
-import type { ApproveInput, ApproveResult, Invite, NewInvite, PersonSnapshot, Pickers, PublicForm, ShareFormsDb, Submission, SubmitResult } from "./types";
+import type { ApproveInput, ApproveResult, ContactCard, Invite, NewInvite, PersonSnapshot, Pickers, PublicForm, ShareFormsDb, Submission, SubmitResult } from "./types";
 
 type InviteRow = {
   id: string; kind: Invite["kind"]; label: string; organization_id: string | null; person_id: string | null;
   from_name: string; greeting_name: string | null; show_office_name: boolean; heading: string; intro: string; questions: QuestionKey[]; status: Invite["status"];
-  expires_at: string | null; max_uses: number | null; use_count: number; last_submitted_at: string | null; created_at: string;
+  expires_at: string | null; max_uses: number | null; use_count: number; last_submitted_at: string | null; created_at: string; is_permanent?: boolean;
 };
-const INVITE_COLS = "id,kind,label,organization_id,person_id,from_name,greeting_name,show_office_name,heading,intro,questions,status,expires_at,max_uses,use_count,last_submitted_at,created_at";
+const INVITE_COLS = "id,kind,label,organization_id,person_id,from_name,greeting_name,show_office_name,heading,intro,questions,status,expires_at,max_uses,use_count,last_submitted_at,created_at,is_permanent";
 
 const toInvite = (r: InviteRow): Invite => ({
   id: r.id, kind: r.kind, label: r.label, organizationId: r.organization_id, personId: r.person_id,
   fromName: r.from_name, greetingName: r.greeting_name, showOfficeName: r.show_office_name, heading: r.heading, intro: r.intro, questions: r.questions, status: r.status,
   expiresAt: r.expires_at, maxUses: r.max_uses, useCount: r.use_count, lastSubmittedAt: r.last_submitted_at, createdAt: r.created_at,
+  isPermanent: r.is_permanent === true,
+});
+
+type CardRow = {
+  full_name: string; organization: string; title: string; phone: string; email: string; website: string;
+  helper_url: string; note: string; enabled: boolean; updated_at: string | null;
+};
+const CARD_COLS = "full_name,organization,title,phone,email,website,helper_url,note,enabled,updated_at";
+const toCard = (r: CardRow): ContactCard => ({
+  fullName: r.full_name, organization: r.organization, title: r.title, phone: r.phone, email: r.email,
+  website: r.website, helperUrl: r.helper_url, note: r.note, enabled: r.enabled, updatedAt: r.updated_at,
 });
 
 type SubRow = { id: string; invite_id: string; answers: Answers; status: Submission["status"]; submitted_at: string; result_person_id: string | null };
@@ -56,6 +67,38 @@ export class SupabaseShareFormsDb implements ShareFormsDb {
     return { result: r.result, inviteLabel: r.invite_label ?? undefined, accountId: r.account_id ?? undefined };
   }
 
+  async publicContactCard(tokenHash: string): Promise<ContactCard | null> {
+    const rows = must(await this.service.rpc("share_form_contact_card", { p_token_hash: tokenHash })) as CardRow[];
+    return rows[0] ? toCard({ ...rows[0], enabled: true }) : null;
+  }
+
+  async getContactCard() {
+    const r = must(await this.user.from("contact_cards").select(CARD_COLS).maybeSingle()) as CardRow | null;
+    return r ? toCard(r) : null;
+  }
+  async saveContactCard(c: ContactCard) {
+    const row = {
+      full_name: c.fullName, organization: c.organization, title: c.title, phone: c.phone, email: c.email,
+      website: c.website, helper_url: c.helperUrl, note: c.note, enabled: c.enabled,
+    };
+    const existing = must(await this.user.from("contact_cards").select("account_id").maybeSingle()) as { account_id: string } | null;
+    const r = existing
+      ? must(await this.user.from("contact_cards").update(row).eq("account_id", existing.account_id).select(CARD_COLS).single())
+      : must(await this.user.from("contact_cards").insert(row).select(CARD_COLS).single());
+    return toCard(r as CardRow);
+  }
+
+  async peopleByContact(phone?: string, email?: string) {
+    const ors: string[] = [];
+    const digits = (phone ?? "").replace(/[^0-9+]/g, "");
+    if (digits.replace(/\D/g, "").length >= 7) ors.push(`and(kind.eq.phone,value_normalized.eq."${digits}")`);
+    const em = (email ?? "").trim().toLowerCase();
+    if (em && !/[,()"\\]/.test(em)) ors.push(`and(kind.eq.email,value_normalized.eq."${em}")`);
+    if (!ors.length) return [];
+    const rows = must(await this.user.from("contact_methods").select("person_id").not("person_id", "is", null).or(ors.join(",")).limit(20)) as { person_id: string }[];
+    return [...new Set(rows.map((r) => r.person_id))];
+  }
+
   async listInvites() {
     return (must(await this.user.from("share_invites").select(INVITE_COLS).order("created_at", { ascending: false })) as InviteRow[]).map(toInvite);
   }
@@ -75,6 +118,7 @@ export class SupabaseShareFormsDb implements ShareFormsDb {
       from_name: i.fromName, greeting_name: i.greetingName, show_office_name: i.showOfficeName,
       heading: i.heading, intro: i.intro, questions: i.questions, expires_at: i.expiresAt, max_uses: i.maxUses,
       token_hash: i.tokenHash, token_sealed: i.tokenSealed,
+      ...(i.isPermanent ? { is_permanent: true } : {}),
     }).select(INVITE_COLS).single()) as InviteRow;
     return toInvite(row);
   }
@@ -120,6 +164,8 @@ export class SupabaseShareFormsDb implements ShareFormsDb {
       sim.forEach((r) => ids.add(r.id));
     }
     if (invite.personId) ids.add(invite.personId);
+    const sameContact = new Set(await this.peopleByContact(answers.contact?.phone, answers.contact?.email));
+    sameContact.forEach((id) => ids.add(id));
     if (invite.organizationId) {
       const aff = must(await this.user.from("affiliations").select("person_id").eq("organization_id", invite.organizationId).is("end_date", null).limit(200)) as { person_id: string }[];
       aff.forEach((a) => ids.add(a.person_id));
@@ -134,6 +180,7 @@ export class SupabaseShareFormsDb implements ShareFormsDb {
         id: p.id, firstName: p.first_name, lastName: p.last_name, nickname: p.nickname,
         birthday: p.important_dates.find((d) => d.kind === "birthday") ?? null,
         organizations: p.affiliations.flatMap((a) => (a.organizations && !a.end_date ? [a.organizations] : [])),
+        sameContact: sameContact.has(p.id),
       }));
     const organizations = must(await this.user.from("organizations").select("id,name,parent_org_id").is("archived_at", null).limit(500)) as { id: string; name: string; parent_org_id: string | null }[];
     return { people, organizations: organizations.map((o) => ({ id: o.id, name: o.name, parentId: o.parent_org_id })) };
@@ -141,9 +188,10 @@ export class SupabaseShareFormsDb implements ShareFormsDb {
 
   async personSnapshot(id: string): Promise<PersonSnapshot | null> {
     const p = must(await this.user.from("people")
-      .select("id,display_name,nickname,important_dates(kind,month,day,year),affiliations(end_date,organizations(id,name)),preferences(value,details,preference_categories(slug))")
+      .select("id,display_name,nickname,preferred_contact_method,contact_methods(kind,value),important_dates(kind,month,day,year),affiliations(end_date,organizations(id,name)),preferences(value,details,preference_categories(slug))")
       .eq("id", id).maybeSingle()) as {
         id: string; display_name: string; nickname: string | null;
+        preferred_contact_method: string | null; contact_methods: { kind: string; value: string }[] | null;
         important_dates: { kind: string; month: number; day: number; year: number | null }[];
         affiliations: { end_date: string | null; organizations: { id: string; name: string } | null }[];
         preferences: { value: string; details: string | null; preference_categories: { slug: string } | null }[];
@@ -155,6 +203,11 @@ export class SupabaseShareFormsDb implements ShareFormsDb {
       const k = questionForPreference(slug, f.details);
       if (k) (values[k] ??= []).push(f.value);
     }
+    const contact = [
+      p.preferred_contact_method ? `Prefers ${CONTACT_METHOD_LABEL[p.preferred_contact_method] ?? p.preferred_contact_method}` : "",
+      ...(p.contact_methods ?? []).filter((m) => m.kind === "phone" || m.kind === "email").map((m) => m.value),
+    ].filter(Boolean);
+    if (contact.length) values.contact = contact;
     const b = p.important_dates.find((d) => d.kind === "birthday");
     return {
       id: p.id, name: p.display_name, nickname: p.nickname,

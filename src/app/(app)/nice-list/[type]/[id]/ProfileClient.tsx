@@ -3,10 +3,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DATE_KINDS, INTERACTION_KINDS, MONTHS, friendlyDate, nl } from '../../api'
+import { CONTACT_METHOD_LABEL } from '@/lib/share-forms/questions'
 
 type Pref = { id: string; category: string; category_name: string; value: string; details: string | null; sentiment: string | null; is_sensitive: boolean }
 type ImpDate = { id: string; kind: string; label: string | null; month: number; day: number; year: number | null; next_on: string | null }
-type Method = { id: string; kind: string; value: string; label: string | null }
+type Method = { id: string; kind: string; value: string; label: string | null; is_primary?: boolean }
 type Category = { id: string; slug: string; name: string; applies_to: 'person' | 'organization' | 'both' }
 type Interaction = { id: string; kind: string; status: string; occurred_at: string; summary: string | null; body: string | null; location: string | null }
 type Office = { id: string; name: string }
@@ -86,6 +87,9 @@ export function ProfileClient({ type, id }: { type: 'person' | 'office'; id: str
         <Link className="button small secondary" href="/surprises" style={{ background: 'transparent', color: 'inherit', border: '1px solid var(--color-border)' }}>Gift ideas</Link>
         <Link className="button small secondary" href="/bright" style={{ background: 'transparent', color: 'inherit', border: '1px solid var(--color-border)' }}>Log a kindness</Link>
       </div>
+
+      {isPerson && <QuickContact methods={p.contact_methods} preferred={p.preferred_contact_method ?? null}
+        onPreferred={(v) => run(() => nl(base, { method: 'PATCH', body: { preferred_contact_method: v || null } }), 'Saved.')} />}
 
       {msg && <p className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</p>}
 
@@ -345,5 +349,38 @@ function AddFollowUp({ name, onAdd }: { name: string; onAdd: (b: object) => Prom
       <input aria-label="Due date" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       <button type="submit" className="small">Remind me</button>
     </form>
+  )
+}
+
+// Call / text / email in one tap, with their preferred way first.
+const PREF_OPTIONS = ['text', 'call', 'call_or_text', 'email', 'no_preference'] as const
+function QuickContact({ methods, preferred, onPreferred }: { methods: Method[]; preferred: string | null; onPreferred: (v: string) => void }) {
+  const pick = (kind: string) => methods.find((m) => m.kind === kind && m.is_primary) ?? methods.find((m) => m.kind === kind)
+  const phone = pick('phone'), email = pick('email')
+  const digits = phone ? phone.value.replace(/[^0-9+]/g, '') : ''
+  const actions = [
+    phone && { key: 'call', label: 'Call', href: `tel:${digits}` },
+    phone && { key: 'text', label: 'Text', href: `sms:${digits}` },
+    email && { key: 'email', label: 'Email', href: `mailto:${email.value}` },
+  ].filter(Boolean) as { key: string; label: string; href: string }[]
+  const isPreferred = (k: string) => preferred === k || (preferred === 'call_or_text' && (k === 'call' || k === 'text'))
+  actions.sort((a, b) => Number(isPreferred(b.key)) - Number(isPreferred(a.key)))
+  return (
+    <div className="row" style={{ marginBottom: 12, alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {actions.map((a) => (
+        <a key={a.key} className={`button small${isPreferred(a.key) ? '' : ' secondary'}`} href={a.href}
+          style={isPreferred(a.key) ? undefined : { background: 'transparent', color: 'inherit', border: '1px solid var(--color-border)' }}>
+          {a.label}
+        </a>
+      ))}
+      <label className="small muted" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+        Prefers
+        <select value={preferred ?? ''} onChange={(e) => onPreferred(e.target.value)} aria-label="Preferred contact method" style={{ width: 'auto' }}>
+          <option value="">Not set</option>
+          {preferred && !PREF_OPTIONS.includes(preferred as (typeof PREF_OPTIONS)[number]) && <option value={preferred}>{CONTACT_METHOD_LABEL[preferred] ?? preferred}</option>}
+          {PREF_OPTIONS.map((o) => <option key={o} value={o}>{CONTACT_METHOD_LABEL[o]}</option>)}
+        </select>
+      </label>
+    </div>
   )
 }

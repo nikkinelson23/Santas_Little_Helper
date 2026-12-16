@@ -4,6 +4,7 @@
  *   Public (no login, mounted outside the auth middleware):
  *     GET  /public/forms/:token                 form config a respondent may see
  *     POST /public/forms/:token/submissions     submit answers
+ *     GET  /public/forms/:token/contact-card    the owner's vCard ("Add to my contacts")
  *
  *   Owner (signed in, RLS applies):
  *     GET    /share-invites                     list
@@ -13,7 +14,10 @@
  *     GET    /share-invites/:id/link            the share URL (QR is drawn client-side)
  *     POST   /share-invites/:id/deactivate      stop accepting responses immediately
  *     POST   /share-invites/:id/reactivate
- *     POST   /share-invites/:id/rotate          new link; the old one stops working
+ *     POST   /share-invites/:id/rotate          new link; the old one stops working (not for the permanent link)
+ *     POST   /share-invites/permanent           get or create the one permanent, reusable QR link
+ *     GET    /contact-card                      the owner's public contact card
+ *     PUT    /contact-card                      save it (the QR never changes)
  *     GET    /share-options                     offices and contacts for the pickers
  *     GET    /share-submissions?status=pending  inbox
  *     GET    /share-submissions/:id             answers + suggested contact and office matches
@@ -24,10 +28,11 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import {
   answersSchemaFor, inviteSettingsSchema, isEmptySubmission, parseName, submissionBodySchema,
-  QUESTION_KEYS, type Answers,
+  QUESTION_KEYS, QUESTIONS, DEFAULT_HEADING, DEFAULT_INTRO, type Answers,
 } from "@/lib/share-forms/questions";
 import { findDuplicateSubmissions, rankPersonMatches, suggestOrganization } from "@/lib/share-forms/matching";
 import { isWellFormedToken } from "@/server/share-forms/tokens";
+import { buildVCard, vcardFilename } from "@/lib/share-forms/vcard";
 import type { ShareFormsDeps } from "@/server/share-forms/types";
 
 const MAX_BODY_BYTES = 24 * 1024;
@@ -61,6 +66,19 @@ export function publicShareFormRoutes(depsOrFactory: ShareFormsDeps | ((c: Conte
     if (form.state === "not_found" || form.state === "inactive") return c.json({ state: "inactive" }, 404);
     if (form.state === "used") return c.json({ state: "used" }, 410);
     return c.json(form);
+  });
+
+  app.get("/public/forms/:token/contact-card", async (c) => {
+    publicHeaders(c);
+    const deps = get(c);
+    const token = c.req.param("token");
+    if (!isWellFormedToken(token)) return c.json({ error: "not_found" }, 404);
+    const card = await deps.db.publicContactCard(deps.hashToken(token));
+    if (!card) return c.json({ error: "not_found" }, 404);
+    const name = vcardFilename(card.fullName);
+    c.header("Content-Type", "text/vcard; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+    return c.body(buildVCard(card));
   });
 
   app.post("/public/forms/:token/submissions", async (c) => {
@@ -97,6 +115,7 @@ export function publicShareFormRoutes(depsOrFactory: ShareFormsDeps | ((c: Conte
 
     const { result, inviteLabel, accountId } = await deps.db.submit(tokenHash, answers, deps.hashIp(ip));
     switch (result) {
+      case "duplicate": return c.json({ ok: true }, 201); // same answers already received from this device
       case "ok":
         await deps.notifyOwner({ accountId, inviteLabel }).catch(() => undefined); // never fail the respondent
         return c.json({ ok: true }, 201);
@@ -151,6 +170,19 @@ const approveSchema = z.object({
   if (v.action === "update" && !v.personId) ctx.addIssue({ code: "custom", path: ["personId"], message: "Choose the contact to update" });
 });
 
+const text = (max: number) => z.string().trim().max(max).default("");
+const contactCardSchema = z.object({
+  fullName: text(120),
+  organization: text(160),
+  title: text(120),
+  phone: text(40).refine((v) => v === "" || v.replace(/\D/g, "").length >= 7, "Check the phone number"),
+  email: text(254).refine((v) => v === "" || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), "Check the email address"),
+  website: text(500),
+  helperUrl: text(500),
+  note: text(500),
+  enabled: z.boolean().default(true),
+});
+
 /** Pass deps, or a per-request factory (the owner's Supabase client differs per request). */
 export function ownerShareFormRoutes(depsOrFactory: ShareFormsDeps | ((c: Context) => ShareFormsDeps)) {
   const app = new Hono();
@@ -174,6 +206,32 @@ export function ownerShareFormRoutes(depsOrFactory: ShareFormsDeps | ((c: Contex
       tokenHash: deps.hashToken(token), tokenSealed: deps.sealToken(token),
     });
     return c.json({ invite, url: deps.shareUrl(token) }, 201);
+  });
+
+  app.post("/share-invites/permanent", async (c) => {
+    const deps = get(c), { db } = deps;
+    const body = (await c.req.json().catch(() => ({}))) as { fromName?: unknown };
+    const existing = (await db.listInvites()).find((i) => i.isPermanent);
+    if (existing) {
+      const sealed = await db.getSealedToken(existing.id);
+      return c.json({ invite: existing, url: sealed ? deps.shareUrl(deps.unsealToken(sealed)) : null });
+    }
+    const token = deps.generateToken();
+    const invite = await db.createInvite({
+      kind: "individual", label: "Permanent QR code", organizationId: null, personId: null, greetingName: null,
+      fromName: typeof body.fromName === "string" ? body.fromName.trim().slice(0, 60) : "", showOfficeName: false,
+      heading: DEFAULT_HEADING, intro: DEFAULT_INTRO, questions: QUESTIONS.filter((q) => q.defaultOn).map((q) => q.key),
+      maxUses: null, expiresAt: null, tokenHash: deps.hashToken(token), tokenSealed: deps.sealToken(token), isPermanent: true,
+    });
+    return c.json({ invite, url: deps.shareUrl(token) }, 201);
+  });
+
+  app.get("/contact-card", async (c) => c.json({ card: await get(c).db.getContactCard() }));
+
+  app.put("/contact-card", async (c) => {
+    const body = contactCardSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "invalid", issues: body.error.issues }, 400);
+    return c.json({ card: await get(c).db.saveContactCard(body.data) });
   });
 
   app.get("/share-invites/:id", async (c) => {
@@ -212,6 +270,8 @@ export function ownerShareFormRoutes(depsOrFactory: ShareFormsDeps | ((c: Contex
 
   app.post("/share-invites/:id/rotate", async (c) => {
     const deps = get(c), { db } = deps;
+    const current = await db.getInvite(c.req.param("id"));
+    if (current?.isPermanent) return c.json({ error: "The permanent QR code keeps its link so printed copies never stop working. Switch it off instead if you need to." }, 409);
     const token = deps.generateToken();
     const ok = await db.rotateToken(c.req.param("id"), deps.hashToken(token), deps.sealToken(token));
     return ok ? c.json({ url: deps.shareUrl(token) }) : c.json({ error: "not_found" }, 404);

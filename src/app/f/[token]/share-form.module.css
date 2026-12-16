@@ -18,8 +18,9 @@
   color: var(--sf-ink);
   font: 16px/1.55 var(--sf-body);
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
 }
 .card {
   width: 100%;
@@ -74,3 +75,18 @@
 .fine { font-size: 14px; color: #5D6A62; text-align: center; }
 .card > .title, .card > .lead, .card > .ornament { text-align: center; }
 @media (prefers-reduced-motion: no-preference) { .submit { transition: transform 0.15s ease; } .submit:active { transform: scale(0.98); } }
+
+/* Preferred contact method chips */
+.methods { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 6px; }
+.method {
+  font: 500 15px/1 var(--sf-body); color: var(--sf-green); background: #fff; cursor: pointer;
+  border: 1.5px solid rgba(35, 70, 56, 0.22); border-radius: 999px; padding: 11px 16px; min-height: 44px;
+}
+.method[aria-checked="true"] { background: var(--sf-green); color: var(--sf-cream); border-color: var(--sf-green); }
+.method:focus-visible, .later:focus-visible { outline: 3px solid var(--sf-gold); outline-offset: 2px; }
+
+/* Thank-you screen: optional "Add to my contacts" */
+.cardOffer { display: grid; gap: 10px; justify-items: center; margin: 18px 0 8px; text-align: center; }
+.cardOffer .submit { display: inline-block; flex: none; text-decoration: none; padding: 17px 26px; }
+.later { background: none; border: 0; font: 15px var(--sf-body); color: #4B574F; text-decoration: underline; cursor: pointer; padding: 10px; min-height: 44px; }
+.pageFooter { color: rgba(247, 240, 227, 0.72); }
